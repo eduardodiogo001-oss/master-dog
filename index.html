@@ -731,7 +731,7 @@
   let audio;
   function abrirAudio() {
     audio ||= new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === 'suspended') audio.resume();
+    if (audio.state !== 'running') audio.resume().catch(() => {}); // no iPhone também existe 'interrupted'
     return audio;
   }
   // A música toca animada com a loja aberta e mais calma nos menus. Para na pausa e com o jogo escondido.
@@ -1188,6 +1188,8 @@
     if (jogo.cena === 'servico' && !jogo.pausado) tratarEventos(jogo.servico);
     desenhar();
   });
+  // No celular, o navegador só libera o som quando o dedo solta a tela, não quando encosta.
+  for (const gesto of ['pointerup', 'touchend', 'click']) addEventListener(gesto, () => { try { abrirAudio(); } catch { /* sem som */ } }, { passive: true });
   tela.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('visibilitychange', () => { if (document.hidden && jogo.cena === 'servico') jogo.pausado = true; cuidarDaMusica(); });
 
