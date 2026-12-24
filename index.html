@@ -41,7 +41,6 @@
     lugaresNoBalcao: 3,
     personagens: ['lurdes', 'caio', 'nestor', 'jana', 'teo', 'bia', 'zeca', 'sueli', 'dito', 'marina', 'ivo', 'helena', 'tonico', 'lia'],
     tempoAndando: 0.8, // segundos para o cliente entrar ou sair
-    tempoDaPorta: 0.35, // segundos para as portas abrirem ou fecharem
     pacienciaDia1: 30, // segundos
     pacienciaPerdaPorDia: 0.25,
     pacienciaMinima: 24,
@@ -295,8 +294,15 @@
       const feitos = [this.prensa.lanche, ...this.estufa].filter((m) => m && !m.fritas);
       return this.faltam > 0 || this.clientes.some((c) => ['entrando', 'lendo'].includes(c.fase) || (c.fase === 'esperando' && this.pendentes(c).some((i) => i.pedido && !feitos.some((m) => this.combina(i, m)))));
     }
+    // Quem está esperando o lanche que ficou pronto na prensa. Se for mais de um, o que fez o pedido primeiro.
+    get esperaPrensado() {
+      if (!this.prensaPronta) return null;
+      const fila = this.clientes.filter((c) => c.fase === 'esperando' && this.pendentes(c).some((i) => i.pedido && this.combina(i, this.prensa.lanche)));
+      return fila.sort((a, b) => b.t - a.t)[0] || null; // `t` conta desde que a pessoa fez o pedido
+    }
     get tarefaDoAjudante() {
       const nivel = this.niveis.ajudante || 0, m = this.montagem;
+      if (nivel >= 3 && this.esperaPrensado) return 'prensado';
       if (nivel >= 2 && this.fritura === 'pronta' && this.prontos.fritas < D.prontosNoBalcao) return 'fritas';
       if (nivel >= 3 && this.niveis.geladeira && this.prontos.bebida < D.prontosNoBalcao) {
         const pedidas = this.clientes.filter((c) => c.fase === 'esperando' && this.pendentes(c).some((i) => i.tipo === 'bebida')).length;
@@ -312,7 +318,9 @@
       if (tarefa !== a.tarefa) Object.assign(a, { tarefa, t: 0 });
       if (!tarefa || (a.t += dt) < D.tempoDoAjudante[this.niveis.ajudante - 1]) return;
       a.t = 0;
-      if (tarefa === 'fritas') this.usarFritura();
+      // Se o cliente acabou de receber outra coisa, espera a pausa dele passar.
+      if (tarefa === 'prensado') { const c = this.esperaPrensado; if (c.pausa <= 0) this.entregar(c.lugar); }
+      else if (tarefa === 'fritas') this.usarFritura();
       else if (tarefa === 'bebida') this.usarGeladeira();
       else {
         this.montagem[tarefa] = this.montagem.doAjudante = true;
@@ -606,18 +614,17 @@
   const LOJAS = [{ fundo: 'fundo-0' }, { fundo: 'fundo-0', varal: true }, { fundo: 'fundo-2', varal: true }, { fundo: 'fundo-3', varal: true }];
   const LOGO = [46, 153]; // tamanho e altura do logo nas duas portas do meio
   const ART = 270 / 941; // pixels da arte original para pixels do jogo
-  const DESLIZE = 48; // quanto cada porta anda para o lado: para antes da arandela e deixa ver a divisão dos vidros
-  // `aberta` vai de 0 (portas fechadas) a 1 (abertas).
-  function loja(g, nivel = 0, aberta = 0) {
-    const n = LOJAS[Math.min(nivel, LOJAS.length - 1)], [tam, alto] = LOGO, anda = DESLIZE * aberta;
+  const ABERTURA = 48; // as portas ficam sempre abertas: quanto cada uma está afastada do meio. Não chega na arandela.
+  function loja(g, nivel = 0) {
+    const n = LOJAS[Math.min(nivel, LOJAS.length - 1)], [tam, alto] = LOGO;
     const adesivo = (cx) => { g.globalAlpha *= 0.94; g.imageSmoothingEnabled = true; g.drawImage(imagens.logo, cx - tam / 2, alto - tam / 2, tam, tam); g.imageSmoothingEnabled = false; g.globalAlpha /= 0.94; };
     g.drawImage(imagens[n.fundo], 0, 0, 270, 480);
     for (const lado of [0, 1]) { // as portas da direita são as da esquerda espelhadas
       g.save();
       if (lado) { g.translate(270, 0); g.scale(-1, 1); }
-      const p = imagens.porta, x = 262 * ART - anda;
+      const p = imagens.porta, x = 262 * ART - ABERTURA;
       g.drawImage(p, x, (402 - 151) * ART, p.width / 4, p.height / 4);
-      const cx = 105 - anda;
+      const cx = 105 - ABERTURA;
       if (lado) { g.translate(2 * cx, 0); g.scale(-1, 1); } // o logo não pode sair ao contrário
       adesivo(cx);
       g.restore();
@@ -810,7 +817,9 @@
   const tela = document.getElementById('tela');
   const g = tela.getContext('2d');
   const ESCALA = 4, L = 270, H = 480;
-  const CHAVE = 'balcao-lanchonete-v1';
+  // Com ?rico no endereço, abre uma partida de teste com muito dinheiro, salva à parte da partida normal.
+  const RICO = false;
+  const CHAVE = RICO ? 'balcao-lanchonete-rico' : 'balcao-lanchonete-v1';
   const CENTROS = [47, 135, 223];
 
   const reais = (v) => `${v < 0 ? '-' : ''}R$\u00a0${Math.abs(v).toLocaleString('pt-BR')}`; // espaço que não quebra a linha
@@ -821,7 +830,7 @@
   const salvo = ler();
   const jogo = {
     cena: 'titulo', relogio: 0, pausado: false, som: salvo.som !== false, musica: salvo.musica !== false, recorde: salvo.recorde || 0, recordeDias: salvo.recordeDias || 0, novoRecorde: false,
-    dia: 1, caixa: D.caixaInicial, clientela: D.clientelaInicial, precos: precosSugeridos(), niveis: {}, chamaAjudante: true, feitos: {}, ontem: null, servico: null, fechamento: null, efeitos: [], tremor: 0, sinoTocado: 0, porta: 0,
+    dia: 1, caixa: D.caixaInicial, clientela: D.clientelaInicial, precos: precosSugeridos(), niveis: {}, chamaAjudante: true, feitos: {}, ontem: null, servico: null, fechamento: null, efeitos: [], tremor: 0, sinoTocado: 0,
   };
   let botoes = [];
 
@@ -873,6 +882,7 @@
   function novoJogo() {
     Object.assign(jogo, { dia: 1, caixa: D.caixaInicial, clientela: D.clientelaInicial, precos: precosSugeridos(), niveis: {}, chamaAjudante: true, feitos: {}, ontem: null, novoRecorde: false, cena: 'manha' });
     gravar({ partida: null });
+    if (RICO) { Object.assign(jogo, { dia: 5, caixa: 50000, clientela: 16, feitos: { dog: 9, prensado: 9, bebida: 9, fritas: 9 }, cena: 'melhorias' }); salvarPartida(jogo.dia); }
   }
   // Em dia de folga, a loja funciona como se não tivesse ajudante. O nível dele continua guardado.
   const niveisDeHoje = () => (jogo.chamaAjudante ? jogo.niveis : { ...jogo.niveis, ajudante: 0 });
@@ -886,7 +896,7 @@
   }
   function abrirLoja() {
     jogo.servico = new R.Servico({ dia: jogo.dia, clientela: jogo.clientela, precos: { ...jogo.precos }, niveis: niveisDeHoje() });
-    Object.assign(jogo, { cena: 'servico', efeitos: [], pausado: false, porta: 0 });
+    Object.assign(jogo, { cena: 'servico', efeitos: [], pausado: false });
     [523, 659, 784].forEach((f, i) => bip(f, 0.12, 'triangle', 0.08, i * 0.09));
   }
   function comprar(id) {
@@ -947,8 +957,7 @@
 
   // ---------- Telas ----------
   const COMPLETO = { pao: true, salsicha: true, extras: D.complementos.map((c) => c.id) };
-  const suave = (t) => t * t * (3 - 2 * t); // começa e termina devagar
-  const fundo = (porta = 0) => A.loja(g, jogo.niveis.loja, suave(porta)); // a loja muda conforme a melhoria
+  const fundo = () => A.loja(g, jogo.niveis.loja); // a loja muda conforme a melhoria
   const balcao = () => A.balcao(g, jogo.niveis.loja); // cobre a parte de baixo dos clientes
   function painel(x, y, w, h) { g.fillStyle = '#3b243099'; g.fillRect(0, 0, L, H); A.bloco(g, x, y, w, h, C.creme); }
 
@@ -962,6 +971,7 @@
     const p = ler().partida;
     if (p) { botao(`Continuar: dia ${p.dia}`, 50, 366, 170, 40, () => continuar(p)); botao('Novo jogo', 50, 413, 170, 34, novoJogo, C.amarelo, C.amareloEsc); }
     else botao('Jogar', 50, 372, 170, 48, novoJogo);
+    if (RICO) { A.bloco(g, 70, 124, 130, 16, C.amarelo, C.amareloEsc); txt('Partida de teste', 135, 132.5, 8.5, C.texto, 'center'); }
     if (jogo.recordeDias) txt(textoDoRecorde(), 135, 463, 9, C.texto, 'center');
     A.bloco(g, 238, 8, 24, 24, jogo.musica ? C.amarelo : C.inox); txt('♪', 250, 20.5, 15, jogo.musica ? C.texto : '#8d8a90', 'center');
     if (!jogo.musica) A.riscar(g, 243, 13, 14);
@@ -1054,7 +1064,7 @@
     // A figura fica menor quando embaixo dela vão as estrelas do nível
     const figura = (nome, tam = 36) => (x, y) => figuraEm(nome, x + 23 - tam / 2, y, tam);
     const salario = (nivel) => reais(D.salarios[nivel - 1]), nivelAjudante = n.ajudante || 0;
-    const textoDoAjudante = [`Põe o pão e a salsicha. Salário: ${salario(1)} por dia.`, `Também tira as fritas. Salário: ${salario(2)} por dia.`, `Pega as bebidas e é mais ágil. Salário: ${salario(3)}.`, `Já faz de tudo. Salário: ${salario(3)} por dia.`][nivelAjudante];
+    const textoDoAjudante = [`Põe o pão e a salsicha. Salário: ${salario(1)} por dia.`, `Também tira as fritas. Salário: ${salario(2)} por dia.`, `Pega bebidas e entrega o prensado. Salário: ${salario(3)}.`, `Já faz de tudo. Salário: ${salario(3)} por dia.`][nivelAjudante];
     const cabem = R.lugaresNaEstufa(n), cabeDepois = D.lugaresNaEstufa[n.estufa || 0];
     const textoDaEstufa = cabem && cabeDepois ? `Guarda ${cabem} itens. No próximo nível, ${cabeDepois}.` : `Guarda até ${cabeDepois || cabem} itens prontos, entre lanches e fritas.`;
     // Mostra quanto rende o próximo nível ou, no máximo, o atual. Já sem a diária das duas pessoas.
@@ -1195,7 +1205,7 @@
   function telaServico() {
     const s = jogo.servico, dica = dicaDoTutorial(s);
     const passando = s.clientes.filter((c) => c.fase === 'entrando' || c.fase === 'saindo');
-    fundo(jogo.porta);
+    fundo();
     const vende = R.produtosDe(s.niveis);
     if (vende.length > 1) { // placa com uma ou duas colunas de preços
       const colunas = vende.length > 2 ? 2 : 1, larg = colunas > 1 ? 222 : 126, ini = 135 - larg / 2, col = colunas > 1 ? 95 : 110;
@@ -1208,7 +1218,8 @@
     // barra de cima
     A.ret(g, 0, 0, L, 24, C.contorno);
     const r = s.r;
-    txt(`Dia ${jogo.dia}`, 6, 12, 9, C.creme); txt(reais(jogo.caixa + r.vendas + r.gorjetas - r.ingredientes), 135, 12, 11, C.amarelo, 'center');
+    txt(`Dia ${jogo.dia}`, 6, 12, 9, C.creme); const naHora = jogo.caixa + r.vendas + r.gorjetas - r.ingredientes;
+    txt(reais(naHora), naHora >= 10000 ? 115 : 135, 12, 11, C.amarelo, 'center'); // valor grande vai mais para a esquerda, para não encostar no "Faltam"
     txt(s.faltam ? `Faltam ${s.faltam}` : 'Últimos', 214, 12, 8, C.creme, 'right');
     txt('II', 254, 12, 11, C.creme, 'center'); area(228, 0, 42, 26, () => { jogo.pausado = true; });
     // sino em cima do balcão: chama o próximo cliente
@@ -1291,8 +1302,6 @@
     if (jogo.cena !== 'servico' || jogo.pausado) return;
     const s = jogo.servico;
     s.atualizar(dt); tratarEventos(s);
-    const passando = s.clientes.some((c) => c.fase === 'entrando' || c.fase === 'saindo');
-    jogo.porta = Math.max(0, Math.min(1, jogo.porta + (passando ? dt : -dt) / D.tempoDaPorta)); // as portas deslizam
     for (const e of jogo.efeitos) e.t += dt;
     jogo.efeitos = jogo.efeitos.filter((e) => e.t < 1.1);
     if (s.acabou && !jogo.efeitos.length) fecharLoja();
