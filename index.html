@@ -137,9 +137,9 @@
       } },
     },
     // Imprevistos: de vez em quando, algo quebra antes de abrir. O jogador paga o conserto ou fica sem aquilo no dia, e no outro dia a pergunta volta.
-    // desdeDia: o primeiro dia em que pode acontecer. chance: em cada dia. descanso: dias de folga depois de uma quebra. porLoja: quanto o conserto encarece a cada nível da loja.
-    // custo: do conserto, cobrado no fechamento. movimento: parte dos clientes que vem enquanto não conserta. O resto só quebra se a loja tiver a melhoria de mesmo nome.
-    defeitos: { desdeDia: 3, chance: 0.3, descanso: 2, porLoja: 0.5, lista: {
+    // desdeDia: o primeiro dia em que pode acontecer. chance: em cada dia. descanso: dias de folga depois de uma quebra. dobraCom: a cada tanto no caixa, o conserto custa mais uma vez o preço de base, até `teto` vezes. O teto existe para sempre valer a pena consertar.
+    // custo: do conserto com o caixa vazio, cobrado no fechamento. movimento: parte dos clientes que vem enquanto não conserta. O resto só quebra se a loja tiver a melhoria de mesmo nome.
+    defeitos: { desdeDia: 3, chance: 0.3, descanso: 2, dobraCom: 750, teto: 4, lista: {
       geladeira: { nome: 'A geladeira pifou!', ainda: 'A geladeira continua parada', sem: 'Sem conserto, hoje não tem bebida.', custo: 60, conta: 'Conserto da geladeira' },
       fritura: { nome: 'A fritadeira queimou!', ainda: 'A fritadeira continua parada', sem: 'Sem conserto, hoje não tem fritas.', custo: 75, conta: 'Conserto da fritadeira' },
       prensa: { nome: 'A chapa não esquenta!', ainda: 'A chapa continua fria', sem: 'Sem conserto, hoje não tem prensado.', custo: 45, conta: 'Conserto da chapa' },
@@ -280,7 +280,8 @@
     return [0, 1].map(() => montarCarta(ids.splice(Math.floor(rng() * ids.length), 1)[0], niveis, clientela, rng));
   }
   // Imprevisto do dia: o que quebrou, ou null. `quebrou` é o dia da última quebra. Não quebra o que a ação de marketing está anunciando.
-  const custoDoConserto = (id, niveis = {}) => Math.round(D.defeitos.lista[id].custo * (1 + (niveis.loja || 0) * D.defeitos.porLoja) / 5) * 5;
+  // O conserto acompanha o dinheiro do caixa: quem tem pouco paga o preço de base.
+  const custoDoConserto = (id, caixa = 0) => Math.round((D.defeitos.lista[id].custo * Math.min(D.defeitos.teto, 1 + Math.max(0, caixa) / D.defeitos.dobraCom)) / 5) * 5;
   function sortearDefeito({ niveis, dia, carta = null, quebrou = -99 }, rng = Math.random) {
     const { desdeDia, chance, descanso, lista } = D.defeitos;
     if (dia < desdeDia || dia - quebrou <= descanso || rng() >= chance) return null;
@@ -1360,9 +1361,9 @@
     if (RICO) { Object.assign(jogo, { dia: 5, caixa: 50000, clientela: 16, estrelas: 99, feitos: { dog: 9, bacon: 9, nachos: 9, prensado: 9, bebida: 9, fritas: 9 }, cena: 'melhorias' }); salvarPartida(jogo.dia); }
     else abrirLoja(); // no dia 1, o dono recebe o jogador direto no balcão
   }
-  // Imprevisto: { dia, id: o que quebrou ou null, decisao: null, 'consertou' ou 'ficou sem', quebrou: dia da última quebra }
+  // Imprevisto: { dia, id: o que quebrou ou null, custo: do conserto, já com o caixa daquela hora, decisao: null, 'consertou' ou 'ficou sem', quebrou: dia da última quebra }
   const parado = () => (jogo.defeito && jogo.defeito.decisao !== 'consertou' ? jogo.defeito.id : null);
-  const consertoDeHoje = () => (jogo.defeito?.dia === jogo.dia && jogo.defeito.decisao === 'consertou' ? R.custoDoConserto(jogo.defeito.id, jogo.niveis) : 0);
+  const consertoDeHoje = () => (jogo.defeito?.dia === jogo.dia && jogo.defeito.decisao === 'consertou' ? jogo.defeito.custo : 0);
   const clientelaDeHoje = () => R.movimentoCom(jogo.clientela, parado());
   // Em dia de folga, a loja funciona como se não tivesse ajudante, e o mesmo vale para a máquina quebrada. O nível continua guardado.
   const niveisDeHoje = () => R.semOQueParou(jogo.chamaAjudante ? jogo.niveis : { ...jogo.niveis, ajudante: 0 }, parado());
@@ -1372,7 +1373,7 @@
     const clientela = p.clientela ?? Math.min(20, 7 + p.dia);
     // A estufa saiu do jogo: quem já tinha comprado recebe o dinheiro de volta.
     const { estufa = 0, ...niveis } = p.niveis || {}, devolvido = [0, 80, 240, 560][estufa] || 0;
-    Object.assign(jogo, { dia: p.dia, caixa: p.caixa + devolvido, clientela, niveis, chamaAjudante: p.chamaAjudante !== false, feitos: p.feitos || { prensado: p.prensadosFeitos || 0 }, estrelas: p.estrelas || 0, perfeitos: p.perfeitos || 0, amizade: p.amizade || {}, gostos: p.gostos || {}, cartas: p.cartas?.opcoes.every((c) => D.cartas[c.id]) ? p.cartas : null, defeito: D.defeitos.lista[p.defeito?.id] || p.defeito?.id === null ? p.defeito : null, aulas: p.aulas || {}, fregues: null, pagina: 0, cena: 'melhorias' });
+    Object.assign(jogo, { dia: p.dia, caixa: p.caixa + devolvido, clientela, niveis, chamaAjudante: p.chamaAjudante !== false, feitos: p.feitos || { prensado: p.prensadosFeitos || 0 }, estrelas: p.estrelas || 0, perfeitos: p.perfeitos || 0, amizade: p.amizade || {}, gostos: p.gostos || {}, cartas: p.cartas?.opcoes.every((c) => D.cartas[c.id]) ? p.cartas : null, defeito: D.defeitos.lista[p.defeito?.id] || p.defeito?.id === null ? { custo: p.defeito.id ? R.custoDoConserto(p.defeito.id, p.caixa) : 0, ...p.defeito } : null, aulas: p.aulas || {}, fregues: null, pagina: 0, cena: 'melhorias' });
   }
   // ---------- Carta do dia ----------
   const temNovidades = () => jogo.dia >= D.novidadesDesdeDia;
@@ -1391,7 +1392,7 @@
     const antes = jogo.defeito;
     if (antes?.dia !== jogo.dia) {
       const id = parado() || R.sortearDefeito({ niveis: jogo.niveis, dia: jogo.dia, carta: cartaDeHoje(), quebrou: antes?.quebrou });
-      jogo.defeito = { dia: jogo.dia, id, decisao: null, ainda: !!parado(), quebrou: id ? jogo.dia : antes?.quebrou };
+      jogo.defeito = { dia: jogo.dia, id, custo: id ? R.custoDoConserto(id, jogo.caixa) : 0, decisao: null, ainda: !!parado(), quebrou: id ? jogo.dia : antes?.quebrou };
       salvarPartida(jogo.dia);
       if (id) [330, 247, 165].forEach((f, k) => bip(f, 0.2, 'sawtooth', 0.05, k * 0.12));
     }
@@ -1579,7 +1580,7 @@
     const nome = ainda ? d.ainda : d.nome;
     txt(nome, 135, 246, cabe(nome, 214, 15), C.texto, 'center');
     paragrafo(d.sem, 135, 268, 200, 11, C.vermelhoEsc);
-    botao(`Consertar: ${reais(R.custoDoConserto(id, jogo.niveis))}`, 35, 306, 200, 44, () => decidirDefeito('consertou'));
+    botao(`Consertar: ${reais(jogo.defeito.custo)}`, 35, 306, 200, 44, () => decidirDefeito('consertou'));
     botao('Hoje fica sem', 55, 358, 160, 32, () => decidirDefeito('ficou sem'), C.amarelo, C.amareloEsc);
     txt(`Caixa: ${reais(jogo.caixa)}. Paga no fim do dia.`, 135, 402, 8.5, C.texto, 'center');
   }
