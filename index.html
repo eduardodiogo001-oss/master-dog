@@ -105,7 +105,7 @@
       tonico: { nome: 'Tonico', jeito: 'calma' }, lia: { nome: 'Lia', jeito: 'fome' },
     },
     // paciencia e gorjeta: quantas vezes o normal. mais: R$ a mais no lanche. tira: sempre manda tirar alguma coisa. tudo: pede tudo o que a loja tem.
-    // lembrar: pede sempre o mesmo lanche. Depois de tantas visitas, só diz "o de sempre"; se demorar, ele repete o pedido.
+    // lembrar: pede sempre o mesmo lanche. Depois de tantas visitas, só diz "o de sempre"; se demorar, ele repete o pedido. O botão "Esqueci!" mostra na hora (ver `esqueci`).
     jeitos: {
       pressa: { nome: 'Com pressa', texto: ['Espera pouco.', 'Gorjeta em dobro.'], paciencia: 0.75, gorjeta: 2 },
       calma: { nome: 'Sem pressa', texto: ['Espera bastante.', 'Gorjeta menor.'], paciencia: 1.4, gorjeta: 0.5 },
@@ -113,6 +113,8 @@
       fome: { nome: 'Com fome', texto: ['Pede lanche, bebida', 'e fritas, se tiver.'], tudo: true },
       sempre: { nome: 'O de sempre', texto: ['Pede sempre igual.', 'Lembrou? Gorjeta em dobro.'], lembrar: 2, gorjeta: 2 },
     },
+    // esqueci: perguntar "o de sempre" tira esta parte da paciência e a gorjeta em dobro. Ele fica de cara feia por tantos segundos.
+    esqueci: { paciencia: 0.25, magoa: 1.8, fala: 'Poxa, esqueceu?' },
     // Pedidos certos que o freguês precisa receber para cada coração, e o presente em R$ que ele traz.
     amizade: { visitas: [3, 8, 15, 25, 40], presentes: [5, 10, 15, 25, 50] },
     // Carta do dia: antes de abrir, aparecem duas e o jogador escolhe uma. Toda carta tem um ganho (bom) e um aperto (ruim).
@@ -485,7 +487,8 @@
       } else if (c.fase === 'esperando') {
         if (!c.visita) c.paciencia -= dt;
         c.pausa -= dt;
-        c.humor = c.paciencia / c.pacienciaMax < 0.35 ? 'bravo' : 'neutro';
+        if (c.magoa > 0) c.magoa -= dt;
+        c.humor = c.magoa > 0 || c.paciencia / c.pacienciaMax < 0.35 ? 'bravo' : 'neutro';
         if (c.paciencia <= 0) {
           this.r.desistiu++;
           this.mudarFase(c, 'reagindo', { humor: 'bravo', fala: 'Cansei!' });
@@ -498,7 +501,15 @@
     // O jeito do freguês. Vazio no dia 1, em que todos são iguais.
     jeitoDe(quem) { return (this.amizade && D.jeitos[D.fregueses[quem]?.jeito]) || {}; }
     // Quem diz só "o de sempre" repete o pedido quando começa a perder a paciência.
-    escondido(c) { return c.itens.some((i) => i.deSempre && !i.ok) && c.paciencia / c.pacienciaMax >= D.gorjetaPacienciaMinima; }
+    escondido(c) { return !c.esqueceu && c.itens.some((i) => i.deSempre && !i.ok) && c.paciencia / c.pacienciaMax >= D.gorjetaPacienciaMinima; }
+    // O jogador não lembra: o freguês conta o que quer, mas não gosta.
+    esqueci(lugar) {
+      const c = this.clientes.find((x) => x.lugar === lugar && x.fase === 'esperando');
+      if (!c || !this.escondido(c)) return false;
+      Object.assign(c, { esqueceu: true, magoa: D.esqueci.magoa, humor: 'bravo', paciencia: c.paciencia - c.pacienciaMax * D.esqueci.paciencia });
+      this.evento('esqueci', { lugar });
+      return true;
+    }
     precoDe(item) { return precoDe(partesDoItem(item), this.niveis) + ajusteDaCarta(this.carta, partesDoItem(item), this.niveis) + (item.mais || 0); }
     sortearLanche() {
       if (this.efeito.vende) return this.efeito.vende;
@@ -729,7 +740,7 @@
       const completo = !this.pendentes(c).length;
       // A nota do dia vem da rapidez; a gorjeta é sorte de quem foi rápido. Na aula, o dono sempre dá, para mostrar como é.
       const rapido = completo && c.paciencia / c.pacienciaMax >= D.gorjetaPacienciaMinima, deu = rapido && (c.visita || this.rng() < (this.efeito.chanceDeGorjeta ?? D.chanceDeGorjeta));
-      const gorjeta = deu ? D.gorjeta * (this.jeitoDe(c.quem).gorjeta || 1) : 0;
+      const gorjeta = deu ? D.gorjeta * (c.esqueceu ? 1 : this.jeitoDe(c.quem).gorjeta || 1) : 0;
       if (completo) {
         this.r.certos++;
         this.r.pontos += rapido ? D.pontos.rapido : D.pontos.demorado;
@@ -1465,6 +1476,7 @@
       if (e.tipo === 'fimDoPico' && e.bonus) { jogo.faixa = { texto: 'Pico perfeito!', resto: `Bônus de ${reais(e.bonus)}`, cor: C.verde, t: 0 }; [784, 988, 1175, 1568].forEach((f, i) => bip(f, 0.14, 'triangle', 0.09, i * 0.09)); }
       if (e.tipo === 'critica') { const n = D.cartas.critico.critico; jogo.faixa = { texto: 'Era o crítico!', resto: e.gostou ? `Adorou o lanche: +${n} clientes amanhã` : `Não gostou: -${n} clientes amanhã`, cor: e.gostou ? C.verde : C.vermelho, t: 0 }; (e.gostou ? [784, 988, 1175, 1568] : [330, 262, 196]).forEach((f, i) => bip(f, 0.16, 'triangle', 0.09, i * 0.11)); }
       if (e.tipo === 'coracao') { const aviso = { texto: `${D.fregueses[e.quem].nome} gostou!`, resto: `Mais um coração e ${reais(e.presente)} de presente`, cor: C.verde, t: 0 }; if (jogo.faixa) jogo.depois = aviso; else jogo.faixa = aviso; [784, 1047, 1319].forEach((f, i) => bip(f, 0.16, 'sine', 0.09, 0.2 + i * 0.1)); }
+      if (e.tipo === 'esqueci') { bip(330, 0.14, 'triangle', 0.09); bip(247, 0.24, 'triangle', 0.09, 0.13); }
       if (e.tipo === 'fala') bip(520, 0.05, 'triangle', 0.06);
       if (e.tipo === 'chegou') bip(988, 0.1, 'sine', 0.05);
       if (e.tipo === 'ingrediente') bip(420 + Math.random() * 80, 0.05);
@@ -1638,8 +1650,11 @@
     const pressa = jeito === 'pressa';
     if (pressa) A.raio(g, 104, 276, 1.6);
     txt(D.jeitos[jeito].nome, pressa ? 120 : 104, 282, 11, C.texto);
-    D.jeitos[jeito].texto.forEach((x, k) => txt(x, 104, 301 + k * 14, 8.8, C.texto));
-    txt(prox ? `Próximo coração: ${prox - visitas(atual)} ${prox - visitas(atual) === 1 ? 'pedido' : 'pedidos'}` : 'Freguês de coração cheio!', 104, 340, 8.8, C.verdeEsc);
+    // Quem pede sempre igual mostra o lanche dele aqui, para o jogador decorar.
+    const { lembrar, texto } = D.jeitos[jeito], gosto = lembrar && jogo.gostos[atual];
+    if (gosto) { iconeDoLanche('dog', false, 121, 311, 36); semIsto(gosto, 143, 302, 18.5); txt(texto[1], 104, 322, 8.8, C.texto); }
+    else texto.forEach((x, k) => txt(x, 104, 301 + k * 14, 8.8, C.texto));
+    txt(prox ? `Próximo coração: ${prox - visitas(atual)} ${prox - visitas(atual) === 1 ? 'pedido' : 'pedidos'}` : 'Freguês de coração cheio!', 104, gosto ? 343 : 340, 8.8, C.verdeEsc);
   }
   function telaMelhorias() {
     const n = jogo.niveis, [titulo, ids] = PAGINAS[jogo.pagina], outra = (jogo.pagina + 1) % PAGINAS.length;
@@ -1769,6 +1784,11 @@
     botoes = []; area(0, 0, L, H, () => { if (inteira) seguir(vez + 1); else jogo.dica.desde = jogo.relogio - tempoDeEscrever(dito); });
     if (jogo.recordeDias > 1) botao('Pular', 204, 4, 60, 24, () => seguir(passos.length), C.amarelo, C.amareloEsc);
   }
+  // "SEM" e os ingredientes riscados. `meio` é a altura do meio da linha.
+  function semIsto(sem, x, meio, passo) {
+    txt('SEM', x, meio, 9.5, C.vermelhoEsc);
+    sem.forEach((id, q) => { const ix = x + 24 + q * passo; A.icone(g, id, ix, meio - 9, 17.5); A.riscar(g, ix + 1, meio - 8, 15.5); });
+  }
   function balao(c, dica) {
     const cx = CENTROS[c.lugar], x = Math.max(3, Math.min(L - 85, cx - 41));
     if (c.fase === 'esperando') {
@@ -1787,9 +1807,8 @@
       if (jogo.servico.escondido(c)) txt('O DE SEMPRE', x + 41, y + 31.5, 9.5, '#7a3d8f', 'center');
       else if (!n) txt('COMPLETO', x + 41, y + 31.5, 10.5, C.verdeEsc, 'center');
       else {
-        const tam = n > 2 ? 16 : 17.5, ini = x + 41 - (24 + n * tam) / 2;
-        txt('SEM', ini, y + 31.5, 9.5, C.vermelhoEsc);
-        lanche.sem.forEach((id, q) => { const ix = ini + 24 + q * tam; A.icone(g, id, ix, y + 22.5, 17.5); A.riscar(g, ix + 1, y + 23.5, 15.5); });
+        const tam = n > 2 ? 16 : 17.5;
+        semIsto(lanche.sem, x + 41 - (24 + n * tam) / 2, y + 31.5, tam);
       }
       if (lanche.ok) { entregue(inicio, y, larg, 20); entregue(x + 3, y + 22.5, 76, 17.5); }
       const f = Math.max(0, c.paciencia / c.pacienciaMax);
@@ -1798,6 +1817,10 @@
       A.ret(g, x + 6 + bx, 110, 70 - bx, 5, C.contorno); A.ret(g, x + 7 + bx, 111, (68 - bx) * f, 3, f > 0.6 ? C.verde : f > 0.35 ? C.amarelo : C.vermelho);
       if (dica === `cliente${c.lugar}`) { const alto = nome ? topo - 14 : topo; destaque(x, alto, 82, FIM_DO_CLIENTE + 2 - alto); } // da etiqueta até o balcão
       area(cx - 42, topo - 2, 84, FIM_DO_CLIENTE - topo + 2, () => jogo.servico.entregar(c.lugar));
+      // Em cima do balão de quem disse só "o de sempre": pergunta o pedido, e ele não gosta.
+      const teto = nome ? topo - 14 : topo;
+      if (jogo.servico.escondido(c)) { A.bloco(g, x + 5, teto - 21, 72, 19, '#7a3d8f'); txt('Esqueci!', x + 41, teto - 11.5, 10.5, C.branco, 'center'); area(x, teto - 26, 82, 24, () => jogo.servico.esqueci(c.lugar)); }
+      else if (c.magoa > 0) { A.bloco(g, x, teto - 21, 82, 19, '#ffd9cf'); txt(D.esqueci.fala, x + 41, teto - 11.5, cabe(D.esqueci.fala, 74, 9), C.vermelhoEsc, 'center'); }
     } else if (c.fala && c.fase === 'reagindo') {
       A.bloco(g, x, 96, 82, 22, c.humor === 'feliz' ? '#d9f2cf' : '#ffd9cf'); txt(c.fala, x + 41, 107, 8.5, C.texto, 'center');
     }
