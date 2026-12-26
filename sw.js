@@ -10,8 +10,10 @@ async function abrirJogo(e) {
   const cofre = await caches.open(COFRE), guardado = await cofre.match('./');
   const rede = fetch('./', { cache: 'no-cache' }).then(async (r) => { if (!r.ok) throw new Error(r.status); await cofre.put('./', r.clone()); return r; });
   if (!guardado) return rede;
-  e.waitUntil(rede.catch(() => {})); // mesmo que a cópia abra antes, a nova fica guardada para a próxima vez
-  return Promise.race([rede.catch(() => guardado), new Promise((ok) => setTimeout(() => ok(guardado), ESPERA))]);
+  // Se a cópia abrir antes, a nova fica guardada e a página é avisada: na tela inicial, ela se recarrega sozinha.
+  let abriuCopia = false; const marca = (r) => r.headers.get('etag') || r.headers.get('last-modified');
+  e.waitUntil(rede.then(async (r) => { if (abriuCopia && marca(r) && marca(r) !== marca(guardado)) for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage('versao-nova'); }).catch(() => {}));
+  return Promise.race([rede.catch(() => guardado), new Promise((ok) => setTimeout(() => { abriuCopia = true; ok(guardado.clone()); }, ESPERA))]);
 }
 self.addEventListener('fetch', (e) => {
   const { request } = e;

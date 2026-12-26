@@ -937,7 +937,7 @@
   // `seguidos`: quantos dias perfeitos o jogador já vinha fazendo sem falhar.
   function fecharDia(caixa, r, dia, niveis = {}, rng = Math.random, seguidos = 0, carta = null, conserto = 0, tentativas = 0) {
     const fiscal = contaDoFiscal(carta, r), marketing = carta?.custo || 0, diarias = diariasDe(niveis), contaDaCasa = contaDaLoja(niveis), salario = salarioDoAjudante(niveis), delivery = deliveryDoDia(niveis, notaDoDia(r), rng);
-    const semPremio = r.vendas + r.gorjetas + (r.bonus || 0) - r.ingredientes - contaDaCasa - salario + (delivery ? delivery.ganho - delivery.equipe : 0) + fiscal - marketing - conserto;
+    const semPremio = r.vendas + r.gorjetas + (r.bonus || 0) + (r.motinha || 0) - r.ingredientes - contaDaCasa - salario + (delivery ? delivery.ganho - delivery.equipe : 0) + fiscal - marketing - conserto;
     const estrelas = estrelasDoDia(r), repete = !estrelas.total && tentativas < D.criancas.repeticoes, recomeca = !estrelas.total && !repete; // recomeca: acabaram as chances, volta ao dia 1
     const perfeitos = estrelas.total === 3 ? seguidos + 1 : 0, premio = bonusDoDiaPerfeito(perfeitos), lucro = semPremio + premio, ajuda = caixa + lucro < 0 ? D.criancas.caixaMinimo - caixa - lucro : 0;
     return { ...r, aluguel: D.aluguel, diarias, salario, delivery, fiscal, marketing, conserto, estrelas, perfeitos, premio, lucro, repete, recomeca, ajuda, caixa: caixa + lucro + ajuda, faliu: false };
@@ -1708,6 +1708,9 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
   const contando = !!CONTADOR && location.hostname.endsWith('.github.io') && !location.search.includes('teste') && !ler().naoContar;
   const enviarContagem = (url) => { const f = new Image(); f.referrerPolicy = 'no-referrer'; f.src = url; };
   function contar(oQue, evento = true) { if (contando) try { enviarContagem(`https://${CONTADOR}.goatcounter.com/count?p=${encodeURIComponent(oQue)}${evento ? '&e=true' : ''}&rnd=${Math.random().toString(36).slice(2, 8)}`); } catch { /* sem contagem */ } }
+  // O jogo guardado no aparelho abriu antes de a versão nova chegar: assim que ela chega, a tela inicial se recarrega. No meio da partida, fica para a próxima vez.
+  let versaoNova = false;
+  navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data === 'versao-nova') versaoNova = true; });
   const DIAS_CONTADOS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30];
 
   const salvo = ler();
@@ -1810,6 +1813,7 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
   const niveisDeHoje = () => R.semOQueParou(jogo.chamaAjudante ? jogo.niveis : { ...jogo.niveis, ajudante: 0 }, parado());
   const salvarPartida = (dia) => gravar({ partida: { dia, tentativas: jogo.tentativas, convidado: jogo.convidado, caixa: jogo.caixa, clientela: jogo.clientela, niveis: jogo.niveis, chamaAjudante: jogo.chamaAjudante, feitos: jogo.feitos, estrelas: jogo.estrelas, perfeitos: jogo.perfeitos, amizade: jogo.amizade, gostos: jogo.gostos, cartas: jogo.cartas, defeito: jogo.defeito, aulas: jogo.aulas, entregaEm: jogo.entregaEm, jaPediram: jogo.jaPediram } });
   function continuar(p) {
+    contar('continuou-partida');
     // Antes da nota de atendimento, vinha um cliente a mais por dia.
     const clientela = p.clientela ?? Math.min(20, 7 + p.dia);
     // A estufa saiu do jogo: quem já tinha comprado recebe o dinheiro de volta.
@@ -1872,7 +1876,7 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
     jogo.gostos = jogo.servico.gostos; // o lanche de quem pede sempre igual, mesmo nos primeiros dias
     const f = R.fecharDia(jogo.caixa, jogo.servico.r, jogo.dia, jogo.servico.niveis, Math.random, jogo.perfeitos, jogo.servico.carta, consertoDeHoje(), jogo.tentativas), loja = jogo.niveis.loja;
     f.vieram = jogo.servico.total; f.t = 0;
-    jogo.fim = jogo.caixa + f.vendas + f.gorjetas + f.bonus - f.ingredientes; // o valor que está no alto da tela, antes de pagar a conta
+    jogo.fim = jogo.caixa + f.vendas + f.gorjetas + f.bonus + (f.motinha || 0) - f.ingredientes; // o valor que está no alto da tela, antes de pagar a conta
     // Dia sem estrela: nada do que aconteceu vale, só a fama cai um pouco, e o mesmo dia recomeça.
     if (f.repete) {
       const { falas } = R.recadoDoDono(f, jogo.dia);
@@ -1914,12 +1918,13 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
   }
   function depoisDoFechamento() {
     if (jogo.fechamento.faliu) jogo.cena = 'fim';
-    else if (Motinha.temEntrega({ niveis: niveisDeHoje(), dia: jogo.dia, ultima: jogo.entregaEm }) && Rua.situacao() !== 'erro') chamarEntrega(); // sem as imagens da rua, o jogo segue sem a entrega
     else irParaMelhorias();
   }
   function irParaMelhorias() { jogo.dia++; jogo.pagina = 0; jogo.cena = 'melhorias'; if (DIAS_CONTADOS.includes(jogo.dia)) contar(`chegou-ao-dia-${String(jogo.dia).padStart(2, '0')}`); }
 
-  // ---------- Entrega da motinha, depois de fechar ----------
+  // ---------- Entrega da motinha, depois do último cliente e antes do recado do dono e das estrelas ----------
+  // O prêmio vai para as contas do dia (r.motinha). Em dia sem estrela não tem: ele vai se repetir. Sem as imagens da rua, o jogo segue sem a entrega.
+  const horaDaEntrega = (s) => s.r.motinha === undefined && Motinha.temEntrega({ niveis: niveisDeHoje(), dia: jogo.dia, ultima: jogo.entregaEm }) && R.estrelasDoDia(s.r).total > 0 && Rua.situacao() !== 'erro';
   // fase: 'convite', 'correndo' ou 'fim'. t: segundos nessa fase.
   function chamarEntrega() {
     const nivel = MOTINHA ? jogo.niveis.delivery || 1 : jogo.niveis.delivery, sorteio = Motinha.quemPede(jogo.jaPediram);
@@ -1930,9 +1935,8 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
   }
   function sairDaEntrega(premio) {
     if (MOTINHA) { jogo.niveis.delivery = ((jogo.niveis.delivery || 1) % 3) + 1; chamarEntrega(); return; } // no teste, emenda outra, no nível seguinte
-    contar(premio ? 'motinha-jogou' : 'motinha-hoje-nao'); jogo.entregaEm = jogo.dia; jogo.caixa += premio; jogo.recorde = Math.max(jogo.recorde, jogo.caixa);
-    jogo.entrega = null; irParaMelhorias();
-    gravar({ recorde: jogo.recorde }); salvarPartida(jogo.dia);
+    contar(premio ? 'motinha-jogou' : 'motinha-hoje-nao'); jogo.entregaEm = jogo.dia; jogo.servico.r.motinha = premio;
+    jogo.entrega = null; jogo.efeitos = []; jogo.cena = 'servico'; // a loja está vazia: o dia fecha em seguida, já com o prêmio, e o dono entra para dar o recado
   }
   function virar(lado) { if (jogo.cena === 'entrega' && jogo.entrega.fase === 'correndo') { jogo.entrega.deslizou = true; jogo.entrega.corrida.mover(lado); } }
   function andarEntrega(dt) {
@@ -2456,7 +2460,7 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
     // barra de cima
     A.ret(g, 0, 0, L, 24, C.contorno);
     const r = s.r;
-    txt(`Dia ${jogo.dia}`, 6, 12, 9, C.creme); const naHora = jogo.fim ?? jogo.caixa + r.vendas + r.gorjetas + r.bonus - r.ingredientes;
+    txt(`Dia ${jogo.dia}`, 6, 12, 9, C.creme); const naHora = jogo.fim ?? jogo.caixa + r.vendas + r.gorjetas + r.bonus + (r.motinha || 0) - r.ingredientes;
     txt(reais(naHora), naHora >= 10000 ? 115 : 135, 12, 11, C.amarelo, 'center'); // valor grande vai mais para a esquerda, para não encostar no "Faltam"
     txt(s.faltam ? `Faltam ${s.faltam}` : jogo.fim === null ? 'Últimos' : 'Fechando', 214, 12, 8, C.creme, 'right');
     txt('II', 254, 12, 11, C.creme, 'center'); area(228, 0, 42, 26, () => { jogo.pausado = true; });
@@ -2541,7 +2545,7 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
   }
   // Para quem gosta de números
   function telaContas(f) {
-    const extra = f.bonus + f.premio, contas = [['Vendas', f.vendas], [extra ? 'Gorjetas e bônus' : 'Gorjetas', f.gorjetas + extra], ...(f.delivery ? [['Delivery', f.delivery.ganho]] : []), ...(f.fiscal ? [['Fiscal', f.fiscal]] : []), ...(f.marketing ? [['Marketing', -f.marketing]] : []), ...(f.conserto ? [[D.defeitos.lista[jogo.defeito.id].conta, -f.conserto]] : []), ...(f.ajuda ? [['Ajuda do Diogo', f.ajuda]] : [])];
+    const extra = f.bonus + f.premio, contas = [['Vendas', f.vendas], [extra ? 'Gorjetas e bônus' : 'Gorjetas', f.gorjetas + extra], ...(f.delivery ? [['Delivery', f.delivery.ganho]] : []), ...(f.motinha ? [['Motinha', f.motinha]] : []), ...(f.fiscal ? [['Fiscal', f.fiscal]] : []), ...(f.marketing ? [['Marketing', -f.marketing]] : []), ...(f.conserto ? [[D.defeitos.lista[jogo.defeito.id].conta, -f.conserto]] : []), ...(f.ajuda ? [['Ajuda do Diogo', f.ajuda]] : [])];
     fundo(); painel(16, 34, 238, 412);
     txt(`Dinheiro do dia ${jogo.dia}`, 135, 56, 14, C.vermelhoEsc, 'center');
     const linha = (rot, val, y, cor = C.texto, tam = 11) => { txt(rot, 32, y, tam, cor); txt(val, 238, y, tam, cor, 'right'); };
@@ -2654,6 +2658,7 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
       [0, 1, 2].forEach((i) => { if (i < f.estrelas.total && antes < quandoAcende(i) && f.t >= quandoAcende(i)) bip([784, 988, 1318][i], 0.22, 'triangle', 0.09); });
       if (f.perfeitos && antes < 1.7 && f.t >= 1.7) [1047, 1318, 1568, 2093].forEach((x, i) => bip(x, 0.16, 'triangle', 0.08, i * 0.08));
     }
+    if (versaoNova && jogo.cena === 'titulo') { versaoNova = false; location.reload(); return; }
     if (jogo.cena === 'entrega') andarEntrega(dt);
     if (jogo.cena !== 'servico' || jogo.pausado || aulaDoServico()) return;
     if (jogo.faixa && (jogo.faixa.t += dt) > 2.2) { jogo.faixa = jogo.depois || null; jogo.depois = null; }
@@ -2661,7 +2666,7 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
     s.atualizar(dt); passarFala(s); tratarEventos(s);
     for (const e of jogo.efeitos) e.t += dt;
     jogo.efeitos = jogo.efeitos.filter((e) => e.t < 1.1);
-    if (s.acabou && !jogo.efeitos.length) { if (jogo.fim === null) fecharLoja(); else mostrarFechamento(); }
+    if (s.acabou && !jogo.efeitos.length) { if (jogo.fim !== null) mostrarFechamento(); else if (horaDaEntrega(s)) chamarEntrega(); else fecharLoja(); }
   }
   function desenhar() {
     g.setTransform(ESCALA, 0, 0, ESCALA, 0, 0); g.imageSmoothingEnabled = false;
