@@ -257,9 +257,9 @@
     // equipe: diária das duas pessoas, sempre coberta pelos pedidos garantidos.
     delivery: { pedidos: [4, 5, 6], pelaNota: 2, sorte: 1, ganho: 5, equipe: 0 },
     // Minijogo da motinha, depois de fechar a loja, para quem tem delivery. As listas são por nível do delivery.
-    // desdeDia: o primeiro dia com entrega, mesmo para quem comprar o delivery antes. cadaDias: de quantos em quantos dias. casas: o desenho da casa de cada um. duracao: segundos até a casa. comeca e folgaNoFim: segundos sem obstáculo no começo e no fim. vel: pixels de arte por segundo. espaco: segundos entre uma onda e outra. dupla: chance de a onda fechar duas das três faixas.
+    // cadaDias: de quantos em quantos dias. No dia da compra sempre tem. casas: o desenho da casa de cada um. duracao: segundos até a casa. comeca e folgaNoFim: segundos sem obstáculo no começo e no fim. vel: pixels de arte por segundo. espaco: segundos entre uma onda e outra. dupla: chance de a onda fechar duas das três faixas.
     // troca: segundos para mudar de faixa. alcance: a que distância encosta. portras: que parte disso vale para o que já passou. protecao: segundos sem bater de novo. O prêmio é minimo + porLanche por lanche inteiro + moeda por moeda.
-    entrega: { desdeDia: 3, cadaDias: 2,
+    entrega: { cadaDias: 2,
       // A casa de cada cliente, escolhida pelo jeito dele. 0 tijolinho, 1 sobrado azul, 2 madeira, 3 varanda com rede, 4 rosa florida, 5 moderna, 6 pedra, 7 lilás com torre, 8 toldo laranja, 9 chalé, 10 praia, 11 prédio, 12 roqueiro, 13 fazenda, 14 em obra, 15 basquete, 16 música e jogos, 17 oficina de motos.
       casas: { lurdes: 4, olga: 0, nestor: 1, celia: 1, teo: 2, tonico: 3, ivo: 5, helena: 5, dito: 6, lia: 7, yumi: 7, jana: 8, nara: 8, sueli: 9, marina: 10, murilo: 10, caio: 11, tati: 11, sandro: 12, amaro: 13, tiao: 14, davi: 15, bia: 16, zeca: 17 },
        duracao: 22, comeca: 2.6, folgaNoFim: 2.2, vel: [108, 130, 152], espaco: [1.45, 1.22, 1.05], dupla: [0.25, 0.5, 0.7], obstaculos: [['cone', 'buraco', 'caixote'], ['cone', 'buraco', 'caixote', 'poca', 'cavalete'], ['cone', 'buraco', 'caixote', 'poca', 'cavalete', 'carro', 'taxi']],
@@ -978,7 +978,7 @@
   const D = typeof require !== 'undefined' ? require('./dados.js') : raiz.Dados;
 
   // Tem entrega hoje? Só com o delivery comprado e a moto inteira, e um dia sim, um dia não. ultima: o dia da entrega anterior.
-  const temEntrega = ({ niveis, dia, ultima = null, quebrada = false }) => !!niveis.delivery && dia >= D.entrega.desdeDia && !quebrada && (ultima === null || dia - ultima >= D.entrega.cadaDias);
+  const temEntrega = ({ niveis, dia, ultima = null, quebrada = false }) => !!niveis.delivery && !quebrada && (ultima === null || dia - ultima >= D.entrega.cadaDias);
 
   class Entrega {
     constructor({ nivel = 1, rng = Math.random } = {}) {
@@ -1847,6 +1847,7 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
     if (!depois) return;
     Object.assign(jogo, depois); // também desconta as estrelas, quando é com elas que se paga
     if (id === 'ajudante') jogo.chamaAjudante = true;
+    if (id === 'delivery') jogo.entregaEm = null; // comprou: a motinha sai no fim deste mesmo dia
     salvarPartida(jogo.dia);
     [659, 880, 1175].forEach((f, i) => bip(f, 0.12, 'triangle', 0.08, i * 0.08));
   }
