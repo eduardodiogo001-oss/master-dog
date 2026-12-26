@@ -34,7 +34,7 @@
     curvaDaClientela: [[0.2, -1.25], [0.5, -0.6], [0.6, 0], [0.8, 0.8], [1, 1.15]],
     janelaDeChegada: 115, // segundos em que os clientes chegam
     intervaloMaximo: 20, // segundos entre um e outro: com pouca gente, o dia fica mais curto em vez de parado
-    lugaresNoBalcao: 3,
+    lugares: [[0, 2], [0, 2], [0, 1, 2]], // quais lugares do balcão a loja usa, em cada nível dela, a partir do zero. Começa com dois clientes por vez; o nível 2 abre o do meio
     personagens: ['lurdes', 'caio', 'nestor', 'jana', 'teo', 'bia', 'zeca', 'sueli', 'dito', 'marina', 'ivo', 'helena', 'tonico', 'lia', 'nara', 'tiao', 'olga', 'davi', 'yumi', 'sandro', 'celia', 'amaro', 'tati', 'murilo'],
     // Quem aparece só para conversar. O dono é o primeiro cliente do jogo: ensina a montar o lanche e volta quando há novidade.
     // historia: a visita de cada dia. antes: falas ao chegar. pedido: se ele também compra, e o que manda tirar. passos: o que ele diz em cada toque da aula. depois: falas depois de receber.
@@ -66,8 +66,8 @@
         },
         depois: ['É isso aí! Quem atende rápido pode ganhar gorjeta.', 'A conta de hoje é {conta}. O caixa precisa pagar isso no fim do dia.', 'Agora é com você. Toque no sino para chamar o próximo!'],
       },
-      2: { quem: 'diogo', antes: ['Voltei para ver como vai a loja!', 'Cada freguês tem o seu jeito. O raio avisa quem está com pressa.', 'Atenda bem, que ele volta e até traz presente.'] },
-      4: { quem: 'diogo', antes: ['Prepare-se: hoje tem horário de pico!', 'Vai chegar muita gente de uma vez. Se todos saírem com o pedido certo, tem bônus.'] },
+      3: { quem: 'diogo', antes: ['Voltei para ver como vai a loja!', 'Cada freguês tem o seu jeito. O raio avisa quem está com pressa.', 'Atenda bem, que ele volta e até traz presente.'] },
+      5: { quem: 'diogo', antes: ['Prepare-se: hoje tem horário de pico!', 'Vai chegar muita gente de uma vez. Se todos saírem com o pedido certo, tem bônus.'] },
     },
     // O dono explica as telas na primeira vez. mostra: o pedaço da tela que ele aponta (x, y, largura, altura). y: altura do balão.
     aulas: {
@@ -78,11 +78,16 @@
         { mostra: [35, 361, 200, 50], y: 276, fala: 'Só não deixe o caixa ficar no vermelho, senão o jogo acaba! Vamos às melhorias?' },
       ] },
       melhorias: { dia: 2, passos: [
-        { mostra: [14, 124, 242, 57], y: 200, fala: 'Aqui o dinheiro do caixa vira melhoria. A geladeira é um bom começo!' },
-        { mostra: [45, 372, 180, 32], y: 288, fala: 'Nas outras telas ficam a equipe, a loja e o álbum dos fregueses.' },
+        { mostra: [18, 66, 234, 262], y: 340, fala: 'Aqui o dinheiro do caixa vira melhoria. Todo dia eu te dou uma sugestão!' },
+        { mostra: [45, 372, 180, 32], y: 288, fala: 'Quer escolher sozinho? Aqui você vê todas.' },
         { mostra: [45, 411, 180, 42], y: 326, fala: 'Cada melhoria também tem um custo por dia. Guarde sempre um pouco para a conta de amanhã!' },
       ] },
+      carta: { dia: 4, passos: [
+        { mostra: [6, 98, 258, 302], y: 28, fala: 'Novidade: a escolha do dia! O verde é o que ela traz de bom, e o vermelho, o que aperta.' },
+      ] },
     },
+    // A fila de sugestões da tela de melhorias. O dono sugere a primeira que ainda falta; a da loja, paga em estrelas, passa na frente quando já dá para comprar.
+    sugestoes: ['geladeira', 'delivery', 'ajudante', 'loja', 'prensa', 'cardapio', 'fritura', 'embalagem', 'loja', 'cardapio', 'embalagem', 'ajudante', 'delivery', 'loja', 'ajudante', 'embalagem', 'delivery'],
     // O dono volta no fim de cada dia, com um recado sobre como foi. Um por dia, em rodízio. {lucro}: quanto sobrou.
     // muitosProblemas: parte dos clientes que saiu sem o pedido certo, a partir da qual o dia foi ruim.
     recados: {
@@ -96,8 +101,11 @@
       critico: { gostou: ['O crítico adorou o lanche! Amanhã vem mais gente por causa disso. Parabéns!'], naoGostou: ['O crítico não gostou, e isso espalha. Tudo bem, outro dia tem revanche!'] },
       primeiro: { perfeito: 'Seu primeiro dia, e já foi perfeito! Parabéns, você leva jeito.', bom: 'Parabéns pelo primeiro dia! Sobrou {lucro}. Você está pegando o jeito.', ruim: 'O primeiro dia é difícil mesmo. Amanhã você vai melhor, pode confiar!', convite: 'Agora vou te mostrar como o dia fecha.' },
     },
-    // O dia 1 é para aprender. Do dia 2 em diante há a carta do dia, e cada freguês tem o seu jeito.
-    novidadesDesdeDia: 2,
+    // Uma novidade por dia, para quem começa não receber tudo de uma vez:
+    // 1 montar o lanche, 2 melhorias, 3 fregueses, 4 cartas, 5 pico, 6 pedidos com mais coisa riscada, 7 imprevistos, 8 fiscal, 9 crítico, 10 excursão.
+    // As outras datas ficam com cada coisa, no `desdeDia` dela (cartas, pico, defeitos) e em `retiradas`.
+    freguesesDesdeDia: 3, // jeitos, corações e álbum
+    cartasDesdeDia: 4,
     // desdeDia: quando ele passa a vir. Os últimos dez chegam um por dia, para sempre haver um rosto novo e os corações dos outros não demorarem.
     fregueses: {
       lurdes: { nome: 'Dona Lurdes', jeito: 'sempre' }, caio: { nome: 'Caio', jeito: 'pressa' }, nestor: { nome: 'Seu Nestor', jeito: 'exigente' }, jana: { nome: 'Jana', jeito: 'pressa' },
@@ -124,17 +132,18 @@
     // Carta do dia: antes de abrir, aparecem duas e o jogador escolhe uma. Toda carta tem um ganho (bom) e um aperto (ruim).
     // clientes e paciencia: quantas vezes o normal. chanceDeGorjeta: entra no lugar da chance comum. critico: um cliente oculto vem no meio dos outros; o lanche dele soma ou tira tantos clientes da clientela. lanche: R$ a mais ou a menos no preço. desconto: parte do preço que sai.
     // chance: muda a chance de cada pedido. vende: o lanche que quase todos pedem. tira: todos mandam tirar alguma coisa. falta: um ingrediente acabou.
+    // desdeDia: o primeiro dia em que ela pode sair. No dia da estreia, é uma das duas.
     // premio: R$ por cliente se ninguém receber errado. multa: R$ por pedido errado.
     cartas: {
-      excursao: { nome: 'Excursão', bom: 'Um ônibus com 6 clientes', ruim: 'Vêm juntos e com pressa', clientes: 1.2, pressa: 0.7, aviso: ['Olha, me avisaram que hoje vai chegar um ônibus com umas 6 pessoas!', 'Então se prepara: quando chegarem, vêm todos de uma vez, e com pressa!'] },
-      chuva: { nome: 'Dia de chuva', bom: 'O dobro de gorjetas', ruim: 'Menos clientes', clientes: 0.9, chanceDeGorjeta: 0.6, paciencia: 1.2 },
-      promocao: { nome: 'Promoção', bom: 'Mais clientes', ruim: 'Lanche 20% mais barato', clientes: 1.3, desconto: 0.2 },
-      festa: { nome: 'Festa na cidade', bom: 'Lanche R$ 2 mais caro', ruim: 'Todos tiram algo', lanche: 2, tira: true },
-      falta: { nome: 'Diogo esqueceu', bom: 'Lanche mais rápido', ruim: 'Lanche R$ 1 mais barato', lanche: -1, falta: ['vinagrete', 'milho', 'batata', 'mostarda'] },
-      critico: { nome: 'Crítico', bom: 'Agradou? +2 clientes', ruim: 'Errou ou demorou? -2 clientes', critico: 2 },
-      fiscal: { nome: 'Fiscal', bom: 'Sem erro: R$ 2 por cliente', ruim: 'Cada erro: menos R$ 10', premio: 2, multa: 10 },
+      excursao: { nome: 'Excursão', desdeDia: 10, bom: 'Um ônibus com 6 clientes', ruim: 'Vêm juntos e com pressa', clientes: 1.1, pressa: 0.7, aviso: ['Olha, me avisaram que hoje vai chegar um ônibus com umas 6 pessoas!', 'Então se prepara: quando chegarem, vêm todos de uma vez, e com pressa!'] },
+      chuva: { nome: 'Dia de chuva', desdeDia: 4, bom: 'O dobro de gorjetas', ruim: 'Menos clientes', clientes: 0.9, chanceDeGorjeta: 0.6, paciencia: 1.2 },
+      promocao: { nome: 'Promoção', desdeDia: 4, bom: 'Mais clientes', ruim: 'Lanche 20% mais barato', clientes: 1.3, desconto: 0.2 },
+      festa: { nome: 'Festa na cidade', desdeDia: 6, bom: 'Lanche R$ 2 mais caro', ruim: 'Todos tiram algo', lanche: 2, tira: true },
+      falta: { nome: 'Diogo esqueceu', desdeDia: 4, bom: 'Lanche mais rápido', ruim: 'Lanche R$ 1 mais barato', lanche: -1, falta: ['vinagrete', 'milho', 'batata', 'mostarda'] },
+      critico: { nome: 'Crítico', desdeDia: 9, bom: 'Agradou? +2 clientes', ruim: 'Errou ou demorou? -2 clientes', critico: 2 },
+      fiscal: { nome: 'Fiscal', desdeDia: 8, bom: 'Sem erro: R$ 2 por cliente', ruim: 'Cada erro: menos R$ 10', premio: 2, multa: 10 },
       // Uma ação por vez, só de produto que a loja já vende. custo: R$ por cliente esperado no dia, cobrado no fechamento.
-      marketing: { nome: 'Ação de marketing', acoes: {
+      marketing: { nome: 'Ação de marketing', desdeDia: 6, acoes: {
         bebida: { de: 'do refri', bom: 'Todos querem refri', chance: { bebida: 1 }, custo: 1 },
         fritas: { de: 'das fritas', bom: 'Todos querem fritas', chance: { fritas: 1 }, custo: 2 },
         prensado: { de: 'do prensado', bom: 'Todos querem prensado', chance: { prensado: 1 }, custo: 1 },
@@ -145,7 +154,7 @@
     // Imprevistos: de vez em quando, algo quebra antes de abrir. O jogador paga o conserto ou fica sem aquilo no dia, e no outro dia a pergunta volta.
     // desdeDia: o primeiro dia em que pode acontecer. chance: em cada dia. descanso: dias de folga depois de uma quebra. dobraCom: a cada tanto no caixa, o conserto custa mais uma vez o preço de base, até `teto` vezes. O teto existe para sempre valer a pena consertar.
     // custo: do conserto com o caixa vazio, cobrado no fechamento. movimento: parte dos clientes que vem enquanto não conserta. O resto só quebra se a loja tiver a melhoria de mesmo nome.
-    defeitos: { desdeDia: 3, chance: 0.3, descanso: 2, dobraCom: 750, teto: 4, lista: {
+    defeitos: { desdeDia: 7, chance: 0.3, descanso: 2, dobraCom: 750, teto: 4, lista: {
       geladeira: { nome: 'A geladeira pifou!', ainda: 'A geladeira continua parada', sem: 'Sem conserto, hoje não tem bebida.', custo: 60, conta: 'Conserto da geladeira' },
       fritura: { nome: 'A fritadeira queimou!', ainda: 'A fritadeira continua parada', sem: 'Sem conserto, hoje não tem fritas.', custo: 75, conta: 'Conserto da fritadeira' },
       prensa: { nome: 'A chapa não esquenta!', ainda: 'A chapa continua fria', sem: 'Sem conserto, hoje não tem prensado.', custo: 45, conta: 'Conserto da chapa' },
@@ -156,14 +165,14 @@
     // parte: quanto do movimento, entre min e max pessoas. intervalo: segundos entre um e outro na porta.
     // paciencia: segundos a mais, porque quem chega junto sabe que vai esperar.
     // bonus: R$ por cliente do pico, só se todos saírem com o pedido certo.
-    pico: { desdeDia: 4, parte: 0.25, min: 3, max: 6, intervalo: 0.6, paciencia: 14, bonus: 2 },
+    pico: { desdeDia: 5, parte: 0.25, min: 3, max: 6, intervalo: 0.6, paciencia: 14, bonus: 2 },
     // R$ de bônus no dia com as três estrelas: 1º dia seguido, 2º, 3º... Do último em diante, repete.
     diaPerfeito: [4, 6, 8, 10, 12],
     tempoAndando: 0.8, // segundos para o cliente entrar ou sair
     tempoDaVisita: 1.5, // o mesmo, para quem vem conversar: chega andando, sem correria
-    pacienciaDia1: 30, // segundos
+    pacienciaDia1: 45, // segundos
     pacienciaPerdaPorDia: 0.25,
-    pacienciaMinima: 24,
+    pacienciaMinima: 36,
     // Só quem foi atendido rápido, com pelo menos esta parte da paciência, pode dar gorjeta. É sorte: nem todos dão.
     gorjeta: 2,
     chanceDeGorjeta: 0.3,
@@ -219,7 +228,7 @@
     especiais: [{ id: 'bacon', nome: 'Bacon' }, { id: 'nachos', nome: 'Nachos' }],
     // O lanche vai completo, e o cliente fala só o que tirar.
     // A partir de cada dia: chance de querer tudo e quantos ingredientes, no máximo, ele manda tirar.
-    retiradas: [{ dia: 1, completo: 0.5, max: 1 }, { dia: 3, completo: 0.35, max: 2 }, { dia: 7, completo: 0.25, max: 3 }],
+    retiradas: [{ dia: 1, completo: 0.5, max: 1 }, { dia: 6, completo: 0.35, max: 2 }, { dia: 11, completo: 0.25, max: 3 }],
   };
   if (typeof module !== 'undefined') module.exports = Dados;
   else raiz.Dados = Dados;
@@ -280,10 +289,11 @@
     const escolhido = produto || um(paraAnunciar(niveis));
     return { id, produto: escolhido, custo: Math.max(1, Math.round(acoes[escolhido].custo * clientesDoDia(clientela, niveis.loja))) };
   }
-  // Sorteia duas cartas diferentes que servem para a loja, sem repetir a de ontem. Com a clientela no máximo, não adianta oferecer o crítico.
-  function sortearCartas(niveis, rng = Math.random, ontem = null, clientela = 0) {
-    const ids = Object.keys(D.cartas).filter((id) => id !== ontem && (!D.cartas[id].acoes || paraAnunciar(niveis).length) && !(D.cartas[id].critico && clientela >= D.clientelaMaxima));
-    return [0, 1].map(() => montarCarta(ids.splice(Math.floor(rng() * ids.length), 1)[0], niveis, clientela, rng));
+  // Sorteia duas cartas diferentes que servem para a loja, sem repetir a de ontem. Com a clientela no máximo, não adianta oferecer o crítico. No dia em que uma carta estreia, ela é uma das duas. Sem `dia`, valem todas.
+  function sortearCartas(niveis, rng = Math.random, ontem = null, clientela = 0, dia = Infinity) {
+    const ids = Object.keys(D.cartas).filter((id) => id !== ontem && D.cartas[id].desdeDia <= dia && (!D.cartas[id].acoes || paraAnunciar(niveis).length) && !(D.cartas[id].critico && clientela >= D.clientelaMaxima));
+    const tirar = (lista) => ids.splice(ids.indexOf(lista[Math.floor(rng() * lista.length)]), 1)[0], estreias = ids.filter((id) => D.cartas[id].desdeDia === dia);
+    return [estreias.length ? estreias : ids, ids].map((lista) => montarCarta(tirar(lista), niveis, clientela, rng));
   }
   // Imprevisto do dia: o que quebrou, ou null. `quebrou` é o dia da última quebra. Não quebra o que a ação de marketing está anunciando.
   // O conserto acompanha o dinheiro do caixa: quem tem pouco paga o preço de base.
@@ -323,6 +333,17 @@
     return { caixa: estado.caixa, estrelas: estado.estrelas || 0, [carteira]: tem - custo, niveis: { ...niveis, [id]: (niveis[id] || 0) + 1 } };
   }
 
+  // Quais lugares do balcão esta loja usa.
+  const lugaresDe = (niveis = {}) => D.lugares[Math.min(niveis.loja || 0, D.lugares.length - 1)];
+  // A melhoria que o dono sugere hoje, ou null com tudo comprado. falta: quanto falta para comprar. segura: comprando, o caixa ainda paga a conta de amanhã.
+  function sugestaoDeMelhoria(estado) {
+    const { niveis } = estado, vistas = {}, fila = D.sugestoes.filter((id) => (vistas[id] = (vistas[id] || 0) + 1) > (niveis[id] || 0) && !faltaPara(niveis, id));
+    const id = fila.find((x) => carteiraDe(x) === 'estrelas' && comprar(estado, x)) || fila.find((x) => carteiraDe(x) === 'caixa') || fila[0];
+    if (!id) return null;
+    const custo = proximoCusto(niveis, id), depois = comprar(estado, id);
+    return { id, custo, falta: Math.max(0, custo - (estado[carteiraDe(id)] || 0)), segura: !!depois && depois.caixa >= contaDoDia(depois.niveis) };
+  }
+
   const salarioDoAjudante = (niveis = {}) => D.salarios[(niveis.ajudante || 0) - 1] || 0;
   // O que cada melhoria custa por dia, com o nome que aparece no fechamento.
   const diariaDe = (id, nivel) => D.melhorias[id].diaria?.[nivel - 1] || 0;
@@ -348,7 +369,7 @@
     // carta: a carta do dia. amizade: pedidos certos que cada freguês já recebeu. gostos: o lanche de quem pede sempre o mesmo. Sem `amizade`, todos os clientes são iguais. visita: quem vem conversar no começo do dia (ver `historia`, nos dados).
     constructor({ dia, niveis = {}, clientela = D.clientelaInicial, rng = Math.random, carta = null, amizade = null, gostos = {}, visita = null }) {
       Object.assign(this, { carta, efeito: efeitoDe(carta), amizade: amizade && { ...amizade }, gostos: { ...gostos } });
-      Object.assign(this, { dia, niveis, temPrensa: !!niveis.prensa, prensa: { lanche: null, t: 0 }, prontos: { bebida: 0, fritas: 0 }, porta: 0, oleo: null, ajudante: { tarefa: null, t: 0 }, reserva: { pao: false, salsicha: false }, rng, tempo: 0, clientes: [], jaVieram: new Set(), passaram: [], onibus: null, turistas: [], naPorta: [], eventos: [] });
+      Object.assign(this, { dia, niveis, lugares: lugaresDe(niveis), temPrensa: !!niveis.prensa, prensa: { lanche: null, t: 0 }, prontos: { bebida: 0, fritas: 0 }, porta: 0, oleo: null, ajudante: { tarefa: null, t: 0 }, reserva: { pao: false, salsicha: false }, rng, tempo: 0, clientes: [], jaVieram: new Set(), passaram: [], onibus: null, turistas: [], naPorta: [], eventos: [] });
       // Na excursão, o grupo do pico são os passageiros do ônibus.
       const excursao = !!this.efeito.pressa, previstos = clientesDoDia(clientela, niveis.loja, carta), n = excursao ? Math.max(previstos, D.turistas.length + D.comunsNaExcursao) : previstos;
       const noPico = excursao ? D.turistas.length : clientesNoPico(dia, n), calmos = n - noPico;
@@ -384,7 +405,7 @@
     evento(tipo, dados = {}) { this.eventos.push({ tipo, ...dados }); }
 
     // O sino traz o próximo cliente na hora, se houver lugar no balcão.
-    get podeChamar() { return !this.visitante && this.agenda.length > 0 && !this.descendo && this.clientes.length + this.naPorta.length < D.lugaresNoBalcao; }
+    get podeChamar() { return !this.visitante && this.agenda.length > 0 && !this.descendo && this.clientes.length + this.naPorta.length < this.lugares.length; }
     chamar() {
       if (!this.podeChamar) return this.recusar();
       this.chegarNaPorta();
@@ -427,7 +448,8 @@
     atualizar(dt) {
       if (!this.visitante) this.tempo += dt;
       while (this.agenda.length && this.agenda[0].chega <= this.tempo) this.chegarNaPorta();
-      for (let lugar = 0; lugar < D.lugaresNoBalcao && this.naPorta.length; lugar++) {
+      for (const lugar of this.lugares) {
+        if (!this.naPorta.length) break;
         if (this.clientes.some((c) => c.lugar === lugar)) continue;
         const novo = this.naPorta.shift();
         this.clientes.push({ ...novo, lugar, quem: novo.visita ? novo.visita.quem : novo.passante ? this.sortearPassante() : novo.turista !== undefined ? D.turistas[novo.turista] : this.sortearPersonagem(), fase: 'entrando', t: 0, humor: 'neutro', fala: '' });
@@ -505,7 +527,7 @@
       else if (c.fase === 'saindo' && c.t >= tempoDeAndar(c)) c.fase = 'foi';
     }
 
-    // O jeito do freguês. Vazio no dia 1, em que todos são iguais.
+    // O jeito do freguês. Vazio nos primeiros dias, em que todos são iguais.
     jeitoDe(quem) { return (this.amizade && D.jeitos[D.fregueses[quem]?.jeito]) || {}; }
     // Quem diz só "o de sempre" repete o pedido quando começa a perder a paciência.
     escondido(c) { return !c.esqueceu && c.itens.some((i) => i.deSempre && !i.ok) && c.paciencia / c.pacienciaMax >= D.gorjetaPacienciaMinima; }
@@ -847,7 +869,7 @@
     return 'Bom trabalho! Continue assim.';
   }
 
-  const Regras = { custoDoConserto, sortearDefeito, semOQueParou, movimentoCom, efeitoDe, tempoDeAndar, paraAnunciar, montarCarta, sortearCartas, ajusteDaCarta, coracoes, produtosDe, lanchesDe, ingredientesDe, partesDoItem, precoDe, notaDoDia, novaClientela, clientesDoDia, contaDoDia, diariaDe, salarioDoAjudante, proximoCusto, faltaPara, carteiraDe, comprar, pacienciaDoDia, custoUnitario, sortearPedido, Servico, elencoDoDia, deliveryDoDia, rendaDoDelivery, clientesNoPico, estrelasDoDia, bonusDoDiaPerfeito, fecharDia, visitaDoDia, recadoDoDono, dicaDoDia };
+  const Regras = { custoDoConserto, sortearDefeito, semOQueParou, movimentoCom, efeitoDe, tempoDeAndar, paraAnunciar, montarCarta, sortearCartas, ajusteDaCarta, coracoes, produtosDe, lanchesDe, ingredientesDe, partesDoItem, precoDe, notaDoDia, novaClientela, clientesDoDia, contaDoDia, diariaDe, salarioDoAjudante, proximoCusto, faltaPara, carteiraDe, comprar, lugaresDe, sugestaoDeMelhoria, pacienciaDoDia, custoUnitario, sortearPedido, Servico, elencoDoDia, deliveryDoDia, rendaDoDelivery, clientesNoPico, estrelasDoDia, bonusDoDiaPerfeito, fecharDia, visitaDoDia, recadoDoDono, dicaDoDia };
   if (typeof module !== 'undefined') module.exports = Regras;
   else raiz.Regras = Regras;
 })(this);
@@ -1524,16 +1546,16 @@
     Object.assign(jogo, { dia: p.dia, caixa: p.caixa + devolvido, clientela, niveis, chamaAjudante: p.chamaAjudante !== false, feitos: p.feitos || { prensado: p.prensadosFeitos || 0 }, estrelas: p.estrelas || 0, perfeitos: p.perfeitos || 0, amizade: p.amizade || {}, gostos: p.gostos || {}, cartas: p.cartas?.opcoes.every((c) => D.cartas[c.id]) ? p.cartas : null, defeito: D.defeitos.lista[p.defeito?.id] || p.defeito?.id === null ? { custo: p.defeito.id ? R.custoDoConserto(p.defeito.id, p.caixa) : 0, ...p.defeito } : null, aulas: p.aulas || {}, fregues: null, pagina: 0, cena: 'melhorias' });
   }
   // ---------- Carta do dia ----------
-  const temNovidades = () => jogo.dia >= D.novidadesDesdeDia;
+  const temFregueses = () => jogo.dia >= D.freguesesDesdeDia, temCartas = () => jogo.dia >= D.cartasDesdeDia;
   const cartaDe = (c) => (c && c.escolhida !== null ? c.opcoes[c.escolhida] : null);
   const cartaDeHoje = () => (jogo.cartas?.dia === jogo.dia ? cartaDe(jogo.cartas) : null);
   // As duas opções ficam salvas: sair e voltar não sorteia de novo.
   function irParaManha() {
-    if (temNovidades() && jogo.cartas?.dia !== jogo.dia) {
-      jogo.cartas = { dia: jogo.dia, escolhida: null, opcoes: R.sortearCartas(niveisDeHoje(), Math.random, cartaDe(jogo.cartas)?.id, jogo.clientela) };
+    if (temCartas() && jogo.cartas?.dia !== jogo.dia) {
+      jogo.cartas = { dia: jogo.dia, escolhida: null, opcoes: R.sortearCartas(niveisDeHoje(), Math.random, cartaDe(jogo.cartas)?.id, jogo.clientela, jogo.dia) };
       salvarPartida(jogo.dia);
     }
-    if (temNovidades() && !cartaDeHoje()) jogo.cena = 'carta'; else depoisDaCarta();
+    if (temCartas() && !cartaDeHoje()) jogo.cena = 'carta'; else depoisDaCarta();
   }
   // Com a carta escolhida, vê se algo quebrou. O que ficou sem conserto ontem continua parado.
   function depoisDaCarta() {
@@ -1558,7 +1580,7 @@
   }
   const nomeDaCarta = ({ id, falta, produto }, curto) => (produto && curto ? `Marketing ${D.cartas[id].acoes[produto].de}` : falta ? `${D.cartas[id].nome} ${D.artigos[falta]}` : D.cartas[id].nome);
   function abrirLoja() {
-    jogo.servico = new R.Servico({ dia: jogo.dia, clientela: clientelaDeHoje(), niveis: niveisDeHoje(), carta: cartaDeHoje(), amizade: temNovidades() ? jogo.amizade : null, gostos: jogo.gostos, visita: R.visitaDoDia(jogo.dia, cartaDeHoje()) });
+    jogo.servico = new R.Servico({ dia: jogo.dia, clientela: clientelaDeHoje(), niveis: niveisDeHoje(), carta: cartaDeHoje(), amizade: temFregueses() ? jogo.amizade : null, gostos: jogo.gostos, visita: R.visitaDoDia(jogo.dia, cartaDeHoje()) });
     Object.assign(jogo, { cena: 'servico', abriu: jogo.relogio, fiscal: null, fim: null, efeitos: [], faixa: null, depois: null, pausado: false });
     [523, 659, 784].forEach((f, i) => bip(f, 0.12, 'triangle', 0.08, i * 0.09));
   }
@@ -1598,7 +1620,7 @@
   }
   function depoisDoFechamento() {
     if (jogo.fechamento.faliu) jogo.cena = 'fim';
-    else { jogo.dia++; jogo.cena = 'melhorias'; }
+    else { jogo.dia++; jogo.pagina = 0; jogo.cena = 'melhorias'; }
   }
 
 
@@ -1715,6 +1737,7 @@
       botao('Escolher', x + 8, y + 250, w - 16, 38, () => escolherCarta(i));
       area(x, y, w, h, () => escolherCarta(i));
     });
+    aula('carta');
   }
   // Algo quebrou: consertar ou ficar sem. O desenho treme e solta fumaça.
   function telaDefeito() {
@@ -1764,8 +1787,8 @@
     else if (tem < custo) { A.bloco(g, x, y, w, h, C.inox, '#8d8a90'); preco(cy - 6, 11, '#6d6a72'); txt(emEstrelas ? `faltam ${custo - tem}` : `faltam ${reais(custo - tem)}`, cx, cy + 9, 7, '#6d6a72', 'center'); }
     else { botao('', x, y, w, h, () => comprar(id)); preco(cy - 1, 11.5, C.branco); }
   }
-  // As melhorias ficam em duas telas, com poucas palavras em cada cartão.
-  const PAGINAS = [['Cozinha', ['prensa', 'geladeira', 'fritura', 'cardapio']], ['Loja e equipe', ['ajudante', 'embalagem', 'delivery', 'loja']], ['Fregueses', []]];
+  // A primeira tela traz só a sugestão do dono. Quem quer escolher abre as outras, com poucas palavras em cada cartão.
+  const PAGINAS = [['Sugestão do dia', []], ['Cozinha', ['prensa', 'geladeira', 'fritura', 'cardapio']], ['Loja e equipe', ['ajudante', 'embalagem', 'delivery', 'loja']], ['Fregueses', []]];
   // Álbum dos fregueses: quem já comprou aparece com os corações. Um toque mostra o jeito dele.
   function albumDeFregueses() {
     const visitas = (q) => jogo.amizade[q] || 0, conhecidos = D.personagens.filter(visitas), atual = jogo.fregues || conhecidos[0];
@@ -1793,8 +1816,20 @@
     else texto.forEach((x, k) => txt(x, 104, 301 + k * 14, 8.8, C.texto));
     txt(prox ? `Próximo coração: ${prox - visitas(atual)} ${prox - visitas(atual) === 1 ? 'pedido' : 'pedidos'}` : 'Freguês de coração cheio!', 104, gosto ? 343 : 340, 8.8, C.verdeEsc);
   }
+  // Uma melhoria só, bem grande, com o conselho do dono sobre o dinheiro.
+  function sugestaoDoDono(cartoes) {
+    const s = R.sugestaoDeMelhoria(jogo);
+    A.bloco(g, 18, 66, 234, 262, C.branco, C.amareloEsc);
+    if (!s) { figuraEm('logo', 80, 100, 110); paragrafo('A loja está completa. Parabéns!', 135, 240, 190, 14, C.verdeEsc); return; }
+    const [textos, desenho] = cartoes[s.id], k = 2.4;
+    g.save(); g.translate(135 - 23 * k, 74); g.scale(k, k); desenho(0, 0); g.restore();
+    txt(D.melhorias[s.id].nome, 135, 203, 17, C.vermelhoEsc, 'center');
+    textos.forEach((x, i) => txt(x, 135, 222 + i * 14.5, cabe(x, 214, 11), /: R\$.* por dia$/.test(x) ? '#a8620a' : C.texto, 'center'));
+    if (!s.falta) { const x = s.segura ? 'Boa hora para comprar!' : 'Melhor guardar para a conta'; txt(x, 135, 268, cabe(x, 214, 11), s.segura ? C.verdeEsc : C.vermelhoEsc, 'center'); }
+    botaoComprar(s.id, 60, 279, 150, 40);
+  }
   function telaMelhorias() {
-    const n = jogo.niveis, [titulo, ids] = PAGINAS[jogo.pagina], outra = (jogo.pagina + 1) % PAGINAS.length;
+    const n = jogo.niveis, [titulo, ids] = PAGINAS[jogo.pagina], irPara = (k) => () => { jogo.pagina = k; bip(620, 0.05); };
     fundo(); painel(8, 22, 254, 440);
     txt(titulo, 20, 41, 15, C.vermelhoEsc);
     txt(reais(jogo.caixa), 250, 37, 11.5, C.texto, 'right');
@@ -1811,7 +1846,7 @@
       ajudante: [[['Põe pão e salsicha', 'Tira as fritas', 'Entrega o prensado'][depois('ajudante') - 1], `Salário: ${reais(D.salarios[depois('ajudante') - 1])} por dia`], figura('ajudante', 38)],
       embalagem: [[`Preço +${reais(D.melhorias.embalagem.valor)}`, diaria('embalagem')], (x, y) => A.hotdog(g, x, y + 10, COMPLETO, 46, { embalagem: depois('embalagem') })],
       delivery: [[`Rende até ${reais(R.rendaDoDelivery(depois('delivery'))[1])}`, 'por dia'], (x, y) => g.drawImage(A.imagem('moto'), x, y + 5, 46, 32.75)],
-      loja: [['+10% de clientes', `Preço +${reais(D.melhorias.loja.valor)}`, diaria('loja')], (x, y) => { A.ret(g, x + 5, y, 36, 36, C.contorno); g.save(); g.beginPath(); g.rect(x + 6, y + 1, 34, 34); g.clip(); g.translate(x + 6, y + 1); g.scale(34 / 225, 34 / 225); g.translate(-22, -40); A.loja(g, depois('loja')); g.restore(); }],
+      loja: [[R.lugaresDe({ loja: depois('loja') }).length > R.lugaresDe(n).length ? 'Mais um lugar no balcão' : '+10% de clientes', `Preço +${reais(D.melhorias.loja.valor)}`, diaria('loja')], (x, y) => { A.ret(g, x + 5, y, 36, 36, C.contorno); g.save(); g.beginPath(); g.rect(x + 6, y + 1, 34, 34); g.clip(); g.translate(x + 6, y + 1); g.scale(34 / 225, 34 / 225); g.translate(-22, -40); A.loja(g, depois('loja')); g.restore(); }],
     };
     ids.forEach((id, i) => {
       const y = 63 + i * 61, nivel = n[id] || 0, maximo = D.melhorias[id].custos.length, [textos, desenho] = CARTOES[id];
@@ -1823,8 +1858,13 @@
       textos.forEach((x, k) => txt(x, 74, y + (tres ? 23 : 29) + k * (tres ? 11.5 : 13), cabe(x, 104, tres ? 9 : 9.5), /: R\$.* por dia$/.test(x) ? '#a8620a' : C.texto));
       botaoComprar(id, 186, y + 9, 63, 38);
     });
-    if (!ids.length) albumDeFregueses();
-    botao(`${PAGINAS[outra][0]}  ▶`, 45, 372, 180, 32, () => { jogo.pagina = outra; bip(620, 0.05); }, C.amarelo, C.amareloEsc);
+    if (jogo.pagina === 3) albumDeFregueses();
+    if (jogo.pagina === 0) {
+      sugestaoDoDono(CARTOES);
+      if (temFregueses()) { botao('Ver todas', 20, 372, 112, 32, irPara(1), C.amarelo, C.amareloEsc); botao('Fregueses', 138, 372, 112, 32, irPara(3), C.amarelo, C.amareloEsc); }
+      else botao('Ver todas', 45, 372, 180, 32, irPara(1), C.amarelo, C.amareloEsc);
+    } else if (jogo.pagina === 1) botao(`${PAGINAS[2][0]}  ▶`, 45, 372, 180, 32, irPara(2), C.amarelo, C.amareloEsc);
+    else botao('◀  Voltar', 45, 372, 180, 32, irPara(0), C.amarelo, C.amareloEsc);
     botao('Continuar', 45, 411, 180, 42, irParaManha);
     aula('melhorias');
   }
@@ -1907,7 +1947,7 @@
   function aula(id) {
     const { dia, passos } = D.aulas[id], vez = jogo.aulas[id] || 0;
     if (RICO || jogo.dia !== dia || vez >= passos.length) return;
-    const { mostra: [mx, my, mw, mh], y, fala: dito } = passos[vez], seguir = (n) => { jogo.aulas[id] = n; if (n >= passos.length && id === 'melhorias') salvarPartida(jogo.dia); };
+    const { mostra: [mx, my, mw, mh], y, fala: dito } = passos[vez], seguir = (n) => { jogo.aulas[id] = n; if (n >= passos.length && id !== 'fechamento') salvarPartida(jogo.dia); };
     g.fillStyle = '#2b1a2499'; // escurece tudo, menos o que ele está mostrando
     g.fillRect(0, 0, L, my); g.fillRect(0, my + mh, L, H - my - mh); g.fillRect(0, my, mx, mh); g.fillRect(mx + mw, my, L - mx - mw, mh);
     destaque(mx, my, mw, mh);
