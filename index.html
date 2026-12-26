@@ -92,7 +92,7 @@
       ] },
       melhorias: { dia: 2, passos: [
         { mostra: [18, 66, 234, 262], y: 340, fala: 'Junte o dinheiro das vendas para comprar melhorias. A barra mostra quanto falta!' },
-        { mostra: [45, 372, 180, 32], y: 288, fala: 'Quer escolher sozinho? Aqui estão todas as melhorias.' },
+        { mostra: [20, 372, 112, 32], y: 288, fala: 'Quer escolher sozinho? Aqui estão todas as melhorias.' },
         { mostra: [45, 411, 180, 42], y: 326, fala: 'Pronto para outro dia? Toque aqui!' },
       ] },
       // Sem `dia`: aparecem na primeira vez que acontecem. {nome}: o cliente.
@@ -2112,6 +2112,9 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
   const rolarPara = (y) => { rolagem.y = Math.max(0, Math.min(maximoDaLista(), y)); };
   const naLista = (x, y) => jogo.cena === 'melhorias' && jogo.pagina === 1 && x >= LISTA.x && x < LISTA.x + LISTA.w + 6 && y >= LISTA.y && y < LISTA.y + LISTA.h;
   // Álbum dos fregueses: quem já comprou aparece com os corações. Um toque mostra o jeito dele.
+  // Os clientes só abrem quando o dono chama para ver "o de sempre" de alguém: antes disso, quase ninguém apareceria aqui.
+  const clientesLiberados = () => RICO || !!jogo.aulas.lembrar || !!(jogo.convidado && jogo.gostos[jogo.convidado]);
+  const CADEADO = ['..KKKK..', '.KK..KK.', '.KK..KK.', 'KKKKKKKK', 'KYYYYYYK', 'KYYKKYYK', 'KYYKKYYK', 'KYYYYYYK', 'KKKKKKKK'];
   function albumDeFregueses() {
     const visitas = (q) => jogo.amizade[q] || 0, conhecidos = D.personagens.filter(visitas), atual = jogo.fregues || conhecidos[0];
     const rosto = (q, x, y, tam) => { const f = A.imagem(`cliente-${q}-${R.coracoes(visitas(q)) ? 'feliz' : 'neutro'}`); g.drawImage(f, 0, 0, f.width, f.width, x, y, tam, tam); };
@@ -2194,8 +2197,12 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
     if (jogo.pagina === 2) albumDeFregueses();
     if (jogo.pagina === 0) {
       sugestaoDoDono(CARTOES);
-      if (temFregueses()) { botao('Melhorias', 20, 372, 112, 32, irPara(1), C.amarelo, C.amareloEsc); botao('Clientes', 138, 372, 112, 32, irPara(2), C.amarelo, C.amareloEsc); }
-      else botao('Melhorias', 45, 372, 180, 32, irPara(1), C.amarelo, C.amareloEsc);
+      botao('Melhorias', 20, 372, 112, 32, irPara(1), C.amarelo, C.amareloEsc);
+      if (clientesLiberados()) botao('Clientes', 138, 372, 112, 32, irPara(2), C.amarelo, C.amareloEsc);
+      else { // cinza e com cadeado até o dono ensinar para que serve
+        botao('', 138, 372, 112, 32, () => bip(180, 0.12, 'triangle', 0.06), '#d5d0cc', '#a59f9c');
+        CADEADO.forEach((l, j) => [...l].forEach((c, i) => { if (c !== '.') { g.fillStyle = c === 'K' ? '#8d8782' : '#f1eeeb'; g.fillRect(150 + i * 1.5, 379.5 + j * 1.5, 1.5, 1.5); } })); txt('Clientes', 203, 387, 11, '#8d8782', 'center');
+      }
     } else botao('◀  Voltar', 45, 372, 180, 32, irPara(0), C.amarelo, C.amareloEsc);
     botao('Continuar', 45, 411, 180, 42, irParaManha);
     aula('melhorias'); aulaDeLembrar();
