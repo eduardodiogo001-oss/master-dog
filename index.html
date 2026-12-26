@@ -1701,6 +1701,15 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
   function ler() { try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch { return {}; } }
   function gravar(dados) { try { localStorage.setItem(CHAVE, JSON.stringify({ ...ler(), ...dados })); } catch { /* sem armazenamento, joga sem salvar */ } }
 
+  // Contagem de visitas no GoatCounter: só o nome do que aconteceu, sem cookie, sem identificar ninguém. O nome da conta entra em ferramentas/gerar-pagina-web.js; vazio, nada é enviado.
+  // Só conta no site publicado. Abrir uma vez com ?eu no endereço faz este aparelho parar de contar.
+  const CONTADOR = 'master';
+  if (new URLSearchParams(location.search).has('eu')) gravar({ naoContar: true });
+  const contando = !!CONTADOR && location.hostname.endsWith('.github.io') && !location.search.includes('teste') && !ler().naoContar;
+  const enviarContagem = (url) => { const f = new Image(); f.referrerPolicy = 'no-referrer'; f.src = url; };
+  function contar(oQue, evento = true) { if (contando) try { enviarContagem(`https://${CONTADOR}.goatcounter.com/count?p=${encodeURIComponent(oQue)}${evento ? '&e=true' : ''}&rnd=${Math.random().toString(36).slice(2, 8)}`); } catch { /* sem contagem */ } }
+  const DIAS_CONTADOS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30];
+
   const salvo = ler();
   const jogo = {
     fiscal: null, // última reação do fiscal: { pose, t }
@@ -1768,7 +1777,7 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
   const jaAbriuInstalado = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   const instalar = { pedido: null, querendo: false, painel: false, feito: !!salvo.instalado };
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); instalar.pedido = e; instalar.feito = false; });
-  addEventListener('appinstalled', () => { Object.assign(instalar, { pedido: null, feito: true, painel: false }); gravar({ instalado: true }); });
+  addEventListener('appinstalled', () => { Object.assign(instalar, { pedido: null, feito: true, painel: false }); gravar({ instalado: true }); contar('instalou'); });
   addEventListener('pointerup', () => {
     if (!instalar.querendo) return;
     instalar.querendo = false;
@@ -1787,6 +1796,7 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
 
   // ---------- Fluxo ----------
   function novoJogo() {
+    contar('comecou-partida');
     Object.assign(jogo, { dia: 1, tentativas: 0, convidado: null, caixa: D.caixaInicial, clientela: D.clientelaInicial, niveis: {}, chamaAjudante: true, feitos: {}, estrelas: 0, perfeitos: 0, amizade: {}, gostos: R.completarGostos(), cartas: null, defeito: null, aulas: {}, fregues: null, entrega: null, entregaEm: null, jaPediram: [], pagina: 0, novoRecorde: false, cena: 'manha' });
     gravar({ partida: null });
     if (RICO) { Object.assign(jogo, { dia: 5, caixa: 50000, clientela: 16, estrelas: 99, feitos: { dog: 9, bacon: 9, nachos: 9, prensado: 9, bebida: 9, fritas: 9 }, cena: 'melhorias' }); salvarPartida(jogo.dia); }
@@ -1852,6 +1862,7 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
     const depois = R.comprar(jogo, id);
     if (!depois) return;
     Object.assign(jogo, depois); // também desconta as estrelas, quando é com elas que se paga
+    contar(`comprou-${id}-${jogo.niveis[id]}`);
     if (id === 'ajudante') jogo.chamaAjudante = true;
     if (id === 'delivery') jogo.entregaEm = null; // comprou: a motinha sai no fim deste mesmo dia
     salvarPartida(jogo.dia);
@@ -1898,6 +1909,7 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
   }
   function mostrarFechamento() {
     jogo.cena = jogo.fechamento.repete ? 'repetir' : jogo.fechamento.recomeca ? 'fim' : 'fechamento'; jogo.fim = null;
+    if (jogo.cena !== 'fechamento') contar(jogo.cena === 'fim' ? 'voltou-ao-dia-1' : 'repetiu-o-dia');
     if (jogo.cena !== 'fechamento') [523, 494, 466, 392].forEach((n, i) => bip(n, 0.16, 'triangle', 0.08, i * 0.15)); else bip(880, 0.25, 'triangle', 0.08);
   }
   function depoisDoFechamento() {
@@ -1905,7 +1917,7 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
     else if (Motinha.temEntrega({ niveis: niveisDeHoje(), dia: jogo.dia, ultima: jogo.entregaEm }) && Rua.situacao() !== 'erro') chamarEntrega(); // sem as imagens da rua, o jogo segue sem a entrega
     else irParaMelhorias();
   }
-  function irParaMelhorias() { jogo.dia++; jogo.pagina = 0; jogo.cena = 'melhorias'; }
+  function irParaMelhorias() { jogo.dia++; jogo.pagina = 0; jogo.cena = 'melhorias'; if (DIAS_CONTADOS.includes(jogo.dia)) contar(`chegou-ao-dia-${String(jogo.dia).padStart(2, '0')}`); }
 
   // ---------- Entrega da motinha, depois de fechar ----------
   // fase: 'convite', 'correndo' ou 'fim'. t: segundos nessa fase.
@@ -1918,7 +1930,7 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
   }
   function sairDaEntrega(premio) {
     if (MOTINHA) { jogo.niveis.delivery = ((jogo.niveis.delivery || 1) % 3) + 1; chamarEntrega(); return; } // no teste, emenda outra, no nível seguinte
-    jogo.entregaEm = jogo.dia; jogo.caixa += premio; jogo.recorde = Math.max(jogo.recorde, jogo.caixa);
+    contar(premio ? 'motinha-jogou' : 'motinha-hoje-nao'); jogo.entregaEm = jogo.dia; jogo.caixa += premio; jogo.recorde = Math.max(jogo.recorde, jogo.caixa);
     jogo.entrega = null; irParaMelhorias();
     gravar({ recorde: jogo.recorde }); salvarPartida(jogo.dia);
   }
@@ -2713,6 +2725,7 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
     cuidarDaMusica(); desenhar(); requestAnimationFrame(quadro);
   }
   if (MOTINHA) { jogo.niveis = { delivery: 1 }; chamarEntrega(); }
+  contar('/jogo', false); if (jaAbriuInstalado) contar('abriu-pelo-icone');
   requestAnimationFrame(quadro);
 
   // Só para testes automáticos: abra com ?teste no endereço.
