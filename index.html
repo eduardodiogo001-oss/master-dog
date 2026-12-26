@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <meta name="theme-color" content="#3b2430">
 <title>Master Burguer &amp; Dog: atrás do balcão</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-iphone.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Master Dog">
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 <meta name="claude:search" content="Jogo de lanchonete em pixel art, para celular ou computador, da Master Burguer &amp; Dog. O jogador monta hot dogs na hora, atende a fila, escolhe o evento do dia e compra melhorias para a loja, dia após dia. Jogo de balcão, de atendimento e de administrar uma lanchonete.">
 <style>
   html, body { margin: 0; height: 100%; background: #3b2430; overflow: hidden; }
@@ -1524,6 +1530,30 @@
     area(x, y, w, h, acao);
   }
 
+  // ---------- Instalar na tela inicial ----------
+  // O Chrome avisa quando dá para instalar, e o pedido só abre se for chamado quando o dedo solta a tela.
+  // No iPhone, e onde o navegador não oferece o pedido, um painel mostra o caminho.
+  const iPhone = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1), celular = iPhone || /android/i.test(navigator.userAgent);
+  const jaAbriuInstalado = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const instalar = { pedido: null, querendo: false, painel: false, feito: !!salvo.instalado };
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); instalar.pedido = e; instalar.feito = false; });
+  addEventListener('appinstalled', () => { Object.assign(instalar, { pedido: null, feito: true, painel: false }); gravar({ instalado: true }); });
+  addEventListener('pointerup', () => {
+    if (!instalar.querendo) return;
+    instalar.querendo = false;
+    const { pedido } = instalar; instalar.pedido = null; // cada pedido só vale uma vez; se a pessoa recusar, o painel mostra o caminho
+    pedido?.prompt()?.catch?.(() => {});
+  });
+  const podeInstalar = () => !jaAbriuInstalado && !instalar.feito && (instalar.pedido || (celular && location.protocol === 'https:'));
+  function painelInstalar() {
+    botoes = []; painel(20, 118, 230, 236);
+    txt('Instalar o jogo', 135, 144, 16, C.vermelhoEsc, 'center');
+    const passos = iPhone ? ['Toque em Compartilhar, no navegador.', 'Escolha "Adicionar à Tela de Início".'] : ['Toque nos três pontinhos do navegador.', 'Escolha "Adicionar à tela inicial".'];
+    passos.forEach((p, i) => { const y = 164 + i * 50; A.bloco(g, 30, y, 210, 44, C.branco, C.amareloEsc); txt(`${i + 1}`, 46, y + 22, 18, C.vermelho, 'center'); const l = linhasDe(p, 168, 10.5); l.forEach((x, k) => txt(x, 62, y + 22 + (k - (l.length - 1) / 2) * 14.5, 10.5, C.texto)); });
+    txt(`Não achou? Abra o link no ${iPhone ? 'Safari' : 'Chrome'}.`, 135, 279, 9, C.texto, 'center');
+    botao('Entendi', 55, 298, 160, 40, () => { instalar.painel = false; });
+  }
+
   // ---------- Fluxo ----------
   function novoJogo() {
     Object.assign(jogo, { dia: 1, caixa: D.caixaInicial, clientela: D.clientelaInicial, niveis: {}, chamaAjudante: true, feitos: {}, estrelas: 0, perfeitos: 0, amizade: {}, gostos: {}, cartas: null, defeito: null, aulas: {}, fregues: null, pagina: 0, novoRecorde: false, cena: 'manha' });
@@ -1692,6 +1722,8 @@
     A.bloco(g, 238, 8, 24, 24, jogo.musica ? C.amarelo : C.inox); txt('♪', 250, 20.5, 15, jogo.musica ? C.texto : '#8d8a90', 'center');
     if (!jogo.musica) A.riscar(g, 243, 13, 14);
     area(230, 0, 40, 40, trocarMusica);
+    if (podeInstalar()) { botao('Instalar', 6, 8, 66, 25, () => { if (instalar.pedido) instalar.querendo = true; else instalar.painel = true; }, C.amarelo, C.amareloEsc); area(0, 0, 80, 40, botoes.at(-1).acao); }
+    if (instalar.painel) painelInstalar();
   }
   // Imagem encolhida, sem cortar, para caber num quadrado de lado `tam`.
   function figuraEm(nome, x, y, tam) {
