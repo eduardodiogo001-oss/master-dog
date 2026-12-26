@@ -96,6 +96,12 @@
         { mostra: [45, 411, 180, 42], y: 326, fala: 'Pronto para outro dia? Toque aqui!' },
       ] },
       // Sem `dia`: aparecem na primeira vez que acontecem. {nome}: o cliente.
+      // clientes: no fim do dia em que os fregueses começam a contar. É quando o cadeado do botão "Clientes" abre.
+      clientes: { passos: [
+        { mostra: [138, 372, 112, 32], y: 288, toque: true, fala: 'Olha quem você já conheceu! Toque em "Clientes" para ver.' },
+        { mostra: [12, 58, 246, 187], y: 256, fala: 'Quem você atende bem aparece aqui. Cada coração cheio traz um presente!' },
+        { mostra: [14, 246, 242, 118], y: 170, fala: 'E aqui você vê o jeito de cada um. Toque em um rosto para conhecer!' },
+      ] },
       // lembrar: no fim do dia em que alguém passa a pedir "o de sempre". `toque`: só segue quando o jogador toca no pedaço mostrado.
       lembrar: { passos: [
         { mostra: [138, 372, 112, 32], y: 288, toque: true, fala: 'Amanhã {nome} vai pedir só "o de sempre". Toque em "Clientes" para ver o que é!' },
@@ -2112,8 +2118,10 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
   const rolarPara = (y) => { rolagem.y = Math.max(0, Math.min(maximoDaLista(), y)); };
   const naLista = (x, y) => jogo.cena === 'melhorias' && jogo.pagina === 1 && x >= LISTA.x && x < LISTA.x + LISTA.w + 6 && y >= LISTA.y && y < LISTA.y + LISTA.h;
   // Álbum dos fregueses: quem já comprou aparece com os corações. Um toque mostra o jeito dele.
-  // Os clientes só abrem quando o dono chama para ver "o de sempre" de alguém: antes disso, quase ninguém apareceria aqui.
-  const clientesLiberados = () => RICO || !!jogo.aulas.lembrar || !!(jogo.convidado && jogo.gostos[jogo.convidado]);
+  // Os clientes só abrem quando o dono mostra para que servem: no fim do dia 3, se já houver alguém aqui, ou, no máximo, na aula de "o de sempre".
+  const vaiPedirOSempre = () => !!(jogo.convidado && jogo.gostos[jogo.convidado]);
+  const horaDosClientes = () => jogo.dia > D.freguesesDesdeDia && !jogo.aulas.lembrar && !vaiPedirOSempre() && D.personagens.some((q) => jogo.amizade[q]);
+  const clientesLiberados = () => RICO || !!jogo.aulas.clientes || !!jogo.aulas.lembrar || vaiPedirOSempre() || horaDosClientes();
   const CADEADO = ['..KKKK..', '.KK..KK.', '.KK..KK.', 'KKKKKKKK', 'KYYYYYYK', 'KYYKKYYK', 'KYYKKYYK', 'KYYYYYYK', 'KKKKKKKK'];
   function albumDeFregueses() {
     const visitas = (q) => jogo.amizade[q] || 0, conhecidos = D.personagens.filter(visitas), atual = jogo.fregues || conhecidos[0];
@@ -2205,7 +2213,7 @@ const IMAGENS_DA_RUA = {"imagens/rua-buraco.webp":"data:image/webp;base64,UklGRt
       }
     } else botao('◀  Voltar', 45, 372, 180, 32, irPara(0), C.amarelo, C.amareloEsc);
     botao('Continuar', 45, 411, 180, 42, irParaManha);
-    aula('melhorias'); aulaDeLembrar();
+    aula('melhorias'); if (horaDosClientes()) aula('clientes', { toques: [() => { jogo.pagina = 2; jogo.fregues = null; bip(620, 0.05); }] }); aulaDeLembrar();
   }
 
   // Mostra o próximo toque nos dois primeiros pedidos do jogo e nas duas primeiras vendas de cada produto novo.
